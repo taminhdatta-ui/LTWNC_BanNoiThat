@@ -1,0 +1,226 @@
+@model AdminDashboardVm
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Dashboard – Tổng quan";
+    ViewBag.AdminNav = "dashboard";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-1">Dashboard – Tổng quan</h2>
+        <div class="text-muted small">Chào @User.Identity?.Name, cùng nhìn lại hoạt động kinh doanh của bạn hôm nay.</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="ExportOrdersCsv" class="fn-btn-emerald btn-sm py-2 px-3"><i class="bi bi-download"></i> Xuất báo cáo</a>
+    </div>
+</div>
+
+<!-- 4 KPI Cards matching Figma 61:1032 -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="text-muted small">Tổng đơn hàng</div>
+                <div class="fn-kpi-value">@Model.TotalOrders</div>
+                <div class="small text-success fw-medium"><i class="bi bi-graph-up-arrow me-1"></i>@Model.PendingOrdersCount chờ xác nhận</div>
+            </div>
+            <div class="fn-kpi-icon"><i class="bi bi-bag"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="text-muted small">Doanh thu</div>
+                <div class="fn-kpi-value">@Model.TotalRevenue.ToString("N0")đ</div>
+                <div class="small text-success fw-medium">Đơn đã hoàn thành</div>
+            </div>
+            <div class="fn-kpi-icon"><i class="bi bi-wallet2"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="text-muted small">Khách hàng</div>
+                <div class="fn-kpi-value">@Model.TotalCustomers</div>
+                <div class="small text-muted">Thành viên đã đăng ký</div>
+            </div>
+            <div class="fn-kpi-icon"><i class="bi bi-people"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="text-muted small">Sản phẩm</div>
+                <div class="fn-kpi-value">@Model.TotalProducts</div>
+                <div class="small text-muted">Đang quản lý trên hệ thống</div>
+            </div>
+            <div class="fn-kpi-icon"><i class="bi bi-lamp"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="fn-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h6 class="fw-bold mb-0">Tổng quan doanh thu</h6>
+                    <div class="text-muted small">7 ngày gần nhất</div>
+                </div>
+                <span class="badge-pill badge-success">● Doanh thu</span>
+            </div>
+            <canvas id="revChart" height="110"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="fn-card h-100">
+            <h6 class="fw-bold mb-1">Trạng thái đơn hàng</h6>
+            <div class="text-muted small mb-3">Phân bổ đơn hàng hiện tại</div>
+            <div style="max-width:200px;" class="mx-auto mb-3">
+                <canvas id="statusDonut"></canvas>
+            </div>
+            <div class="d-flex flex-column gap-2 small">
+                @foreach (var kv in Model.StatusDistribution)
+                {
+                    <div class="d-flex justify-content-between">
+                        <span>@kv.Key</span>
+                        <strong>@kv.Value đơn</strong>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Orders & Top Products -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="fn-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Đơn hàng gần đây <span class="badge-pill badge-success ms-2">@Model.RecentOrders.Count mới</span></h6>
+                <a asp-action="Orders" class="small fw-semibold" style="color:#006436;">Xem tất cả →</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle table-hover mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã đơn</th>
+                            <th>Khách hàng</th>
+                            <th>Sản phẩm</th>
+                            <th>Tổng tiền</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var o in Model.RecentOrders)
+                        {
+                            <tr>
+                                <td><strong style="color:#006436;">#@o.SoDonHang</strong></td>
+                                <td>@o.TenNguoiNhan</td>
+                                <td>@(o.ChiTiets.FirstOrDefault()?.TenSanPham)</td>
+                                <td class="fw-semibold">@o.TongTien.ToString("N0")đ</td>
+                                <td><span class="badge-pill @OrderWorkflowService.GetOrderStatusBadgeClass(o.TrangThaiDon)">@OrderWorkflowService.GetOrderStatusLabel(o.TrangThaiDon)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="fn-card h-100">
+            <h6 class="fw-bold mb-3">Sản phẩm bán chạy</h6>
+            @foreach (var tp in Model.TopProducts)
+            {
+                <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+                    <img src="@tp.AnhChinh" alt="@tp.TenSanPham" class="rounded-3 border" style="width:46px;height:46px;object-fit:cover;" />
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-semibold small text-truncate">@tp.TenSanPham</div>
+                        <div class="text-muted" style="font-size:12px;">@tp.TenDanhMuc</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold small">@tp.DoanhThu.ToString("N0")đ</div>
+                        <div class="text-success" style="font-size:11.5px;">@tp.SoLuongBan đã bán</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Low Stock & Growth Banner -->
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="fn-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle text-warning me-2"></i>Cảnh báo tồn kho <span class="badge-pill badge-warning ms-1">@Model.LowStocks.Count</span></h6>
+                <a asp-controller="Warehouse" asp-action="Index" class="small fw-semibold" style="color:#006436;">Nhập kho →</a>
+            </div>
+            @if (Model.LowStocks.Count == 0)
+            {
+                <div class="text-muted small">Tất cả sản phẩm đều đủ mức tồn tối thiểu.</div>
+            }
+            else
+            {
+                @foreach (var ls in Model.LowStocks.Take(3))
+                {
+                    <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+                        <img src="@ls.AnhChinh" alt="" class="rounded-3 border" style="width:42px;height:42px;object-fit:cover;" />
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold small">@ls.TenSanPham</div>
+                            <div class="text-muted" style="font-size:12px;">SKU: @ls.MaSKU · Tối thiểu @ls.MucTonToiThieu</div>
+                        </div>
+                        <span class="badge-pill badge-warning">Còn @ls.SoLuongKhaDung</span>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="fn-card h-100 d-flex align-items-center justify-content-between" style="background:linear-gradient(135deg,#edf7f1 0%,#d8f3de 100%);">
+            <div>
+                <h5 class="fw-bold mb-1" style="color:#073f33;">Kinh doanh đang tăng trưởng ổn định!</h5>
+                <div class="small text-muted mb-2">Theo dõi báo cáo doanh thu, sản phẩm bán chạy và hiệu suất giao hàng theo thời gian thực.</div>
+                <a asp-action="Reports" class="fw-semibold small" style="color:#006436;">Xem chi tiết báo cáo ↗</a>
+            </div>
+            <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:56px;height:56px;background:#ffffff;color:#006436;font-size:24px;">
+                <i class="bi bi-graph-up"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const revLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueSeries.Select(r => r.Label)));
+const revData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueSeries.Select(r => r.Revenue)));
+new Chart(document.getElementById('revChart'), {
+    type: 'line',
+    data: {
+        labels: revLabels,
+        datasets: [{
+            label: 'Doanh thu (VNĐ)',
+            data: revData,
+            borderColor: '#006436',
+            backgroundColor: 'rgba(0,100,54,0.12)',
+            fill: true,
+            tension: 0.35
+        }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+new Chart(document.getElementById('statusDonut'), {
+    type: 'doughnut',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusDistribution.Keys)),
+        datasets: [{
+            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusDistribution.Values)),
+            backgroundColor: ['#006436', '#267b60', '#f6b800', '#cbd5e1']
+        }]
+    },
+    options: { plugins: { legend: { display: false } }, cutout: '70%' }
+});
+</script>
+}

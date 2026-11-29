@@ -1,0 +1,160 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Trang chủ";
+    ViewBag.UseHeroNav = true;
+    ViewBag.UsePromoFooter = true;
+    var firstHot = Model.HeroHotspotProducts.FirstOrDefault();
+}
+
+<!-- Hero Section matching Figma 2:2 -->
+<section class="fn-hero">
+    <div class="fn-hero-content">
+        <h1 class="fn-hero-title">Khám phá nội thất<br />hoàn hảo cho bạn!</h1>
+        <img src="/images/site/underline-hero.svg" alt="" class="fn-hero-underline" />
+        <a asp-controller="Products" asp-action="Index" class="fn-btn-gold">Xem mọi sản phẩm</a>
+    </div>
+
+    <div id="hero-glass-card" class="fn-hero-glass-card">
+        <div class="fw-semibold fs-5 mb-2" data-hc-name>@(firstHot?.TenSanPham ?? "Tủ Aize")</div>
+        <div class="small opacity-90 mb-3" style="line-height:1.45" data-hc-desc>@(firstHot?.ChatLieu ?? "Bàn gỗ chất lượng cao cấp")</div>
+        <div class="fw-bold fs-5 mb-3" data-hc-price>@((firstHot?.GiaBanCuoi ?? 1299000m).ToString("N0")) VNĐ</div>
+        <a data-hc-link href="@(firstHot != null ? Url.Action("Detail", "Products", new { id = firstHot.MaSanPham }) : Url.Action("Index", "Products"))"
+           class="btn bg-white text-dark fw-semibold w-100 rounded-3 py-2">Xem sản phẩm</a>
+    </div>
+
+    <!-- Interactive Hotspots -->
+    @if (Model.HeroHotspotProducts.Count >= 1)
+    {
+        var h0 = Model.HeroHotspotProducts[0];
+        <button type="button" class="fn-hero-hotspot active" style="left:13%;top:64%;"
+                data-name="@h0.TenSanPham" data-desc="@(h0.ChatLieu ?? h0.TenDanhMuc)"
+                data-price="@h0.GiaBanCuoi.ToString("N0") VNĐ"
+                data-url="@Url.Action("Detail", "Products", new { id = h0.MaSanPham })" title="@h0.TenSanPham"></button>
+    }
+    @if (Model.HeroHotspotProducts.Count >= 2)
+    {
+        var h1 = Model.HeroHotspotProducts[1];
+        <button type="button" class="fn-hero-hotspot" style="left:42%;top:72%;"
+                data-name="@h1.TenSanPham" data-desc="@(h1.ChatLieu ?? h1.TenDanhMuc)"
+                data-price="@h1.GiaBanCuoi.ToString("N0") VNĐ"
+                data-url="@Url.Action("Detail", "Products", new { id = h1.MaSanPham })" title="@h1.TenSanPham"></button>
+    }
+    @if (Model.HeroHotspotProducts.Count >= 3)
+    {
+        var h2 = Model.HeroHotspotProducts[2];
+        <button type="button" class="fn-hero-hotspot" style="left:64%;top:77%;"
+                data-name="@h2.TenSanPham" data-desc="@(h2.ChatLieu ?? h2.TenDanhMuc)"
+                data-price="@h2.GiaBanCuoi.ToString("N0") VNĐ"
+                data-url="@Url.Action("Detail", "Products", new { id = h2.MaSanPham })" title="@h2.TenSanPham"></button>
+    }
+    @if (Model.HeroHotspotProducts.Count >= 4)
+    {
+        var h3 = Model.HeroHotspotProducts[3];
+        <button type="button" class="fn-hero-hotspot" style="left:91%;top:79%;"
+                data-name="@h3.TenSanPham" data-desc="@(h3.ChatLieu ?? h3.TenDanhMuc)"
+                data-price="@h3.GiaBanCuoi.ToString("N0") VNĐ"
+                data-url="@Url.Action("Detail", "Products", new { id = h3.MaSanPham })" title="@h3.TenSanPham"></button>
+    }
+</section>
+
+<!-- Popular Categories Section matching Figma 2:4 -->
+<section class="fn-section">
+    <div class="d-flex justify-content-between align-items-end mb-5 flex-wrap gap-2">
+        <div>
+            <h2 class="fn-section-title">Mua theo danh mục phổ biến</h2>
+            <img src="/images/site/underline-cat.svg" alt="" style="width:290px;margin-left:165px;max-width:70%;" />
+        </div>
+        <a asp-controller="Products" asp-action="Index" class="fw-semibold text-dark">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-6 col-lg-3">
+            <a asp-controller="Products" asp-action="Index" asp-route-category="ghe" class="fn-cat-card">
+                <h3>Ghế</h3>
+                <img src="/images/site/cat-ghe.png" alt="Ghế" />
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a asp-controller="Products" asp-action="Index" asp-route-category="tu-quan-ao" class="fn-cat-card">
+                <h3>Tủ</h3>
+                <img src="/images/site/cat-tu.png" alt="Tủ" />
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a asp-controller="Products" asp-action="Index" asp-route-category="ban-lam-viec" class="fn-cat-card">
+                <h3>Bàn</h3>
+                <img src="/images/site/cat-ban.png" alt="Bàn" />
+            </a>
+        </div>
+        <div class="col-6 col-lg-3">
+            <a asp-controller="Products" asp-action="Index" asp-route-category="den" class="fn-cat-card">
+                <h3>Đèn</h3>
+                <img src="/images/site/cat-den.png" alt="Đèn" />
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Weekend Bedroom Split Feature matching Figma 2:5 -->
+<section class="fn-section pt-2">
+    <div class="row align-items-center g-5">
+        <div class="col-lg-7">
+            <img src="/images/site/bedroom-feature.png" alt="Giường tối giản" class="img-fluid rounded-3 shadow-sm w-100" style="max-height:430px;object-fit:cover;" />
+        </div>
+        <div class="col-lg-5">
+            <h2 class="fn-section-title" style="font-size:34px;line-height:1.3;">Giường tối giản cho<br />cuối tuần thư thái</h2>
+            <img src="/images/site/underline-bed.svg" alt="" class="my-2" style="width:185px;" />
+            <p class="text-muted fs-5 mt-3 mb-4" style="line-height:1.55;">
+                Tận hưởng cuối tuần bên gia đình với bộ giường tối giản mới nhất!<br />
+                Ưu đãi giảm đến 70%.
+            </p>
+            <a asp-controller="Products" asp-action="Index" asp-route-category="giuong-ngu" class="fn-btn-gold">Xem mọi sản phẩm</a>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Furniture Products Grid -->
+<section class="fn-section pt-2">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fn-section-title" style="font-size:32px;">Sản phẩm nổi bật</h2>
+        <a asp-controller="Products" asp-action="Index" class="fw-semibold" style="color:var(--f-emerald-800)">Khám phá tất cả <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-4">
+        @foreach (var item in Model.FeaturedProducts)
+        {
+            <div class="col-6 col-md-4 col-lg-3">
+                <div class="fn-product-card">
+                    <a asp-controller="Products" asp-action="Detail" asp-route-id="@item.MaSanPham" class="fn-product-thumb">
+                        <img src="@item.AnhChinh" alt="@item.TenSanPham" />
+                        @if (item.PhanTramGiam > 0)
+                        {
+                            <span class="fn-sale-tag">-@item.PhanTramGiam.ToString("0")%</span>
+                        }
+                    </a>
+                    <div class="p-3 d-flex flex-column flex-grow-1">
+                        <div class="small text-muted mb-1">@item.TenDanhMuc</div>
+                        <a asp-controller="Products" asp-action="Detail" asp-route-id="@item.MaSanPham" class="fw-bold fs-6 mb-1 text-dark">@item.TenSanPham</a>
+                        <div class="small text-muted text-truncate mb-2">@(item.ChatLieu ?? "Gỗ tự nhiên") @(item.KichThuoc != null ? $"· {item.KichThuoc}" : "")</div>
+                        <div class="mt-auto">
+                            <div class="d-flex align-items-baseline gap-2 mb-2">
+                                <span class="fw-bold fs-5" style="color:var(--f-emerald-800)">@item.GiaBanCuoi.ToString("N0")đ</span>
+                                @if (item.PhanTramGiam > 0)
+                                {
+                                    <span class="small text-muted text-decoration-line-through">@item.GiaBan.ToString("N0")đ</span>
+                                }
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="small" style="color:#d7b72c;">
+                                    ★★★★★ <span class="text-muted">(@item.SoDanhGia)</span>
+                                </span>
+                                <button type="button" onclick="addToCartAjax(@item.MaSanPham)" class="btn btn-sm fn-btn-emerald rounded-3 px-2 py-1" title="Thêm vào giỏ">
+                                    <i class="bi bi-cart-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>

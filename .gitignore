@@ -1,0 +1,25 @@
+# Build output
+**/bin/
+**/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# User-specific files
+*.userosscache
+*.sln.docstates
+
+# Logs and local data
+*.log
+*.db-shm
+*.db-wal
+
+# OS files
+.DS_Store
+Thumbs.db
