@@ -1,0 +1,23 @@
+{
+  "name": "Furniturio (.NET 10 + SQL Server)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+  "forwardPorts": [5196],
+  "portsAttributes": {
+    "5196": {
+      "label": "Furniturio Web",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "postCreateCommand": "dotnet restore \"Webisite_BánNộiThất/Website_BánNộiThất.csproj\"",
+  "postStartCommand": "bash .devcontainer/start-app.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csharp",
+        "ms-dotnettools.csdevkit"
+      ]
+    }
+  }
+}
