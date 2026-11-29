@@ -1,0 +1,117 @@
+@model DonHang
+@{
+    ViewData["Title"] = $"Chi tiết đơn #{Model.SoDonHang}";
+    var currentUser = ViewBag.CurrentUser as NguoiDung;
+    int step = Model.TrangThaiDon switch { 0 => 1, 1 or 2 or 3 => 2, 4 => 3, 5 => 4, _ => 0 };
+}
+<div class="container py-4" style="max-width:1240px;">
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <partial name="_AccountSidebar" model='(currentUser?.HoTen ?? Model.TenNguoiNhan, currentUser?.Email ?? "", "orders")' />
+        </div>
+        <div class="col-lg-9">
+            <div class="small text-muted mb-2">
+                <a asp-controller="Home" asp-action="Index">Trang chủ</a> ›
+                <a asp-action="Orders">Quản lý đơn hàng</a> ›
+                <span class="text-dark fw-semibold">Chi tiết đơn hàng</span>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+                <div>
+                    <h2 class="fw-bold mb-1">Chi tiết đơn hàng</h2>
+                    <div class="small text-muted">
+                        Mã đơn hàng: <strong style="color:#006436;">#@Model.SoDonHang</strong>
+                        <span class="mx-3">Đặt ngày: @Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                </div>
+                <a asp-action="Orders" class="btn btn-outline-secondary rounded-3"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách</a>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-7 d-flex flex-column gap-4">
+                    <!-- Order Progress matching Figma 52:675 -->
+                    <div class="fn-card">
+                        <h6 class="fw-bold mb-4"><i class="bi bi-shield-check me-2" style="color:#006436;"></i>Trạng thái đơn hàng</h6>
+                        @if (Model.TrangThaiDon is 6 or 7)
+                        {
+                            <div class="alert alert-danger rounded-3 mb-0">
+                                <strong>@OrderWorkflowService.GetOrderStatusLabel(Model.TrangThaiDon)</strong>
+                                @if (!string.IsNullOrEmpty(Model.LyDoHuy)) { <div>Lý do: @Model.LyDoHuy</div> }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex justify-content-between text-center mb-3">
+                                <div class="flex-fill"><span class="fn-step-circle @(step >= 1 ? "done" : "")"><i class="bi bi-check"></i></span><div class="small fw-semibold mt-1">Đã đặt hàng</div></div>
+                                <div class="flex-fill"><span class="fn-step-circle @(step >= 2 ? "done" : "")"><i class="bi bi-box-seam"></i></span><div class="small fw-semibold mt-1">Đang xử lý</div></div>
+                                <div class="flex-fill"><span class="fn-step-circle @(step >= 3 ? "done" : "")"><i class="bi bi-truck"></i></span><div class="small fw-semibold mt-1">Đang giao</div></div>
+                                <div class="flex-fill"><span class="fn-step-circle @(step >= 4 ? "done" : "")"><i class="bi bi-check-all"></i></span><div class="small fw-semibold mt-1">Hoàn thành</div></div>
+                            </div>
+                            <div class="p-3 rounded-3 d-flex align-items-center gap-3" style="background:#edf7f1;">
+                                <i class="bi bi-truck fs-4" style="color:#006436;"></i>
+                                <div class="small">
+                                    <div class="fw-bold" style="color:#006436;">@OrderWorkflowService.GetOrderStatusLabel(Model.TrangThaiDon)</div>
+                                    <div class="text-muted">Cập nhật lúc @(Model.NgayCapNhat?.ToString("dd/MM/yyyy HH:mm") ?? Model.NgayTao.ToString("dd/MM/yyyy HH:mm"))</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Items -->
+                    <div class="fn-card">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-box me-2" style="color:#006436;"></i>Sản phẩm trong đơn (@Model.ChiTiets.Count)</h6>
+                        @foreach (var ct in Model.ChiTiets)
+                        {
+                            var thumb = ct.SanPham?.HinhAnhs.FirstOrDefault(h => h.LaAnhChinh)?.DuongDanAnh ?? $"/images/products/{ct.SanPham?.MaSKU}.jpg";
+                            <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+                                <img src="@thumb" alt="@ct.TenSanPham" class="rounded-3 border" style="width:72px;height:56px;object-fit:cover;" />
+                                <div class="flex-grow-1">
+                                    <a asp-controller="Products" asp-action="Detail" asp-route-id="@ct.MaSanPham" class="fw-bold text-dark">@ct.TenSanPham</a>
+                                    <div class="small text-muted">Số lượng: @ct.SoLuong</div>
+                                </div>
+                                <div class="fw-bold" style="color:#006436;">@ct.ThanhTien.ToString("N0")đ</div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Shipping info -->
+                    <div class="fn-card">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt me-2" style="color:#006436;"></i>Thông tin giao hàng</h6>
+                        <div class="p-3 rounded-3 border bg-light small">
+                            <div class="d-flex justify-content-between mb-1">
+                                <strong><i class="bi bi-person me-1"></i>@Model.TenNguoiNhan</strong>
+                                <span><i class="bi bi-telephone me-1"></i>@Model.SdtNguoiNhan</span>
+                            </div>
+                            <div><i class="bi bi-pin-map me-1"></i>@Model.DiaChiGiaoHang</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5 d-flex flex-column gap-4">
+                    <div class="fn-card">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-2" style="color:#006436;"></i>Tóm tắt đơn hàng</h6>
+                        <div class="d-flex justify-content-between small mb-2"><span class="text-muted">Tạm tính</span><span>@Model.TamTinh.ToString("N0")đ</span></div>
+                        <div class="d-flex justify-content-between small mb-2"><span class="text-muted">Phí giao hàng</span><span class="text-success">@(Model.PhiVanChuyen == 0 ? "Miễn phí" : $"{Model.PhiVanChuyen:N0}đ")</span></div>
+                        <div class="d-flex justify-content-between small mb-3"><span class="text-muted">Giảm giá</span><span>- @Model.TienGiam.ToString("N0")đ</span></div>
+                        <div class="p-3 rounded-3 d-flex justify-content-between align-items-center" style="background:#d8f3de;">
+                            <span class="fw-bold">Tổng thanh toán</span>
+                            <span class="fw-bold fs-4" style="color:#006436;">@Model.TongTien.ToString("N0")đ</span>
+                        </div>
+                    </div>
+
+                    <div class="fn-card">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-credit-card me-2" style="color:#006436;"></i>Phương thức thanh toán</h6>
+                        <div class="p-2 px-3 rounded-3 small fw-semibold" style="background:#edf7f1;color:#006436;">
+                            @Model.PhuongThucThanhToan · @OrderWorkflowService.GetPaymentStatusLabel(Model.TrangThaiThanhToan)
+                        </div>
+                    </div>
+
+                    <div class="fn-card">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-pencil-square me-2" style="color:#006436;"></i>Ghi chú đơn hàng</h6>
+                        <div class="p-3 rounded-3 border small text-muted">@(string.IsNullOrEmpty(Model.GhiChu) ? "Không có ghi chú." : Model.GhiChu)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
