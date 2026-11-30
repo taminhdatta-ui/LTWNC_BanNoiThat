@@ -1,0 +1,18 @@
+@model double
+<span class="d-inline-flex align-items-center gap-1" style="color:#d7b72c;" aria-label="@Model.ToString("0.0") trên 5 sao">
+    @for (int i = 1; i <= 5; i++)
+    {
+        if (Model >= i - 0.25)
+        {
+            <i class="bi bi-star-fill"></i>
+        }
+        else if (Model >= i - 0.75)
+        {
+            <i class="bi bi-star-half"></i>
+        }
+        else
+        {
+            <i class="bi bi-star text-secondary opacity-25"></i>
+        }
+    }
+</span>

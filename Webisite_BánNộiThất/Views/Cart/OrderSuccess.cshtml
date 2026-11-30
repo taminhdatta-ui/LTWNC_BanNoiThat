@@ -1,0 +1,37 @@
+@model DonHang
+@{
+    ViewData["Title"] = "Đặt hàng thành công";
+}
+<div class="container py-5" style="max-width:760px;">
+    <div class="d-flex justify-content-center mb-4">
+        <div class="fn-stepper">
+            <div class="d-flex align-items-center gap-2"><span class="fn-step-circle done"><i class="bi bi-check-lg"></i></span><span class="small">Giỏ hàng</span></div>
+            <div class="fn-step-line done"></div>
+            <div class="d-flex align-items-center gap-2"><span class="fn-step-circle done"><i class="bi bi-check-lg"></i></span><span class="small">Thanh toán</span></div>
+            <div class="fn-step-line done"></div>
+            <div class="d-flex align-items-center gap-2"><span class="fn-step-circle active">3</span><span class="small fw-bold">Hoàn tất</span></div>
+        </div>
+    </div>
+
+    <div class="fn-card text-center py-5">
+        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:76px;height:76px;background:#d8f3de;color:#006436;font-size:36px;">
+            <i class="bi bi-check-circle-fill"></i>
+        </div>
+        <h2 class="fw-bold mb-2">Đặt hàng thành công!</h2>
+        <p class="text-muted mb-4">Mã đơn hàng của bạn là <strong style="color:#006436;">#@Model.SoDonHang</strong>. Chúng tôi sẽ sớm xác nhận và chuẩn bị giao hàng.</p>
+
+        <div class="text-start bg-light rounded-4 p-4 mb-4">
+            <div class="row g-2 small">
+                <div class="col-6 text-muted">Người nhận:</div><div class="col-6 fw-semibold text-end">@Model.TenNguoiNhan (@Model.SdtNguoiNhan)</div>
+                <div class="col-6 text-muted">Địa chỉ giao:</div><div class="col-6 fw-semibold text-end">@Model.DiaChiGiaoHang</div>
+                <div class="col-6 text-muted">Phương thức thanh toán:</div><div class="col-6 fw-semibold text-end">@Model.PhuongThucThanhToan</div>
+                <div class="col-6 text-muted">Tổng thanh toán:</div><div class="col-6 fw-bold text-end fs-5" style="color:#006436;">@Model.TongTien.ToString("N0")đ</div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-center gap-3">
+            <a asp-controller="Account" asp-action="OrderDetail" asp-route-id="@Model.MaDonHang" class="fn-btn-emerald">Xem chi tiết đơn hàng</a>
+            <a asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary rounded-3 px-4">Tiếp tục mua sắm</a>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Furniturio.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/furniturio.css" asp-append-version="true" />
+</head>
+<body>
+@Html.AntiForgeryToken()
+@{
+    bool useHeroNav = ViewBag.UseHeroNav == true;
+    bool usePromoFooter = ViewBag.UsePromoFooter == true;
+    bool hideFooter = ViewBag.HideFooter == true;
+
+    // Trạng thái đăng nhập lấy duy nhất từ cookie xác thực (HttpContext.User) của request hiện tại
+    bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+    string currentUserName = isAuthenticated
+        ? (string.IsNullOrWhiteSpace(User.Identity!.Name)
+            ? (User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "Tài khoản")
+            : User.Identity.Name!)
+        : string.Empty;
+}
+
+<header class="fn-navbar @(useHeroNav ? "fn-navbar-hero" : "")">
+    <div class="fn-nav-inner">
+        <a class="fn-brand" asp-controller="Home" asp-action="Index">Furnitur<span>io.</span></a>
+
+        <ul class="fn-nav-links">
+            <li class="dropdown">
+                <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">Danh mục</a>
+                <ul class="dropdown-menu shadow-sm border-0 rounded-3 mt-2">
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index">Tất cả sản phẩm</a></li>
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index" asp-route-category="sofa">Sofa</a></li>
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index" asp-route-category="ghe">Ghế</a></li>
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index" asp-route-category="ban-an">Bàn ăn</a></li>
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index" asp-route-category="giuong-ngu">Giường ngủ</a></li>
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index" asp-route-category="tu-quan-ao">Tủ quần áo</a></li>
+                    <li><a class="dropdown-item" asp-controller="Products" asp-action="Index" asp-route-category="den">Đèn</a></li>
+                </ul>
+            </li>
+            <li><a asp-controller="Products" asp-action="Index">Sản phẩm</a></li>
+            <li><a asp-controller="Home" asp-action="InteriorDesign">Thiết kế nội thất</a></li>
+            <li><a asp-controller="Products" asp-action="Index" asp-route-sale="true">Khuyến mãi</a></li>
+        </ul>
+
+        <form class="fn-nav-search" asp-controller="Products" asp-action="Index" method="get">
+            <i class="bi bi-search"></i>
+            <input type="text" name="search" value="@Context.Request.Query["search"]" placeholder="Tìm kiếm sofa, bàn, ghế, tủ..." />
+        </form>
+
+        <div class="fn-nav-actions">
+            @if (User.IsInRole("QuanTri"))
+            {
+                <a class="fn-role-pill" asp-controller="Admin" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>Quản trị</a>
+            }
+            else if (User.IsInRole("NhanVienKho"))
+            {
+                <a class="fn-role-pill" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-box-seam me-1"></i>Kho hàng</a>
+            }
+            else if (User.IsInRole("NhanVienGiaoHang"))
+            {
+                <a class="fn-role-pill" asp-controller="Delivery" asp-action="Index"><i class="bi bi-truck me-1"></i>Giao hàng</a>
+            }
+
+            @* Trang Yêu thích nằm trong Account/Profile (chỉ dành cho Khách hàng) nên ẩn với tài khoản nhân viên/quản trị *@
+            @if (!isAuthenticated || User.IsInRole("KhachHang"))
+            {
+                <a class="fn-icon-btn" asp-controller="Account" asp-action="Profile" asp-route-tab="wishlist" title="Yêu thích">
+                    <i class="bi bi-heart"></i>
+                </a>
+            }
+            <a class="fn-icon-btn" asp-controller="Cart" asp-action="Index" title="Giỏ hàng">
+                <i class="bi bi-cart3"></i>
+                <span id="fn-cart-count" class="fn-cart-badge" style="display:none">0</span>
+            </a>
+
+            @if (isAuthenticated)
+            {
+                <div class="dropdown">
+                    <a href="#" class="fn-user-toggle dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="@currentUserName">
+                        <i class="bi bi-person-circle"></i>
+                        <span class="fn-user-name">@currentUserName</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3 mt-2">
+                        <li class="px-3 py-2 border-bottom">
+                            <div class="fw-semibold small">@currentUserName</div>
+                            <div class="text-muted" style="font-size:12px">@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</div>
+                        </li>
+                        @if (User.IsInRole("KhachHang"))
+                        {
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i class="bi bi-person me-2"></i>Thông tin tài khoản</a></li>
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="Orders"><i class="bi bi-bag-check me-2"></i>Quản lý đơn hàng</a></li>
+                        }
+                        else if (User.IsInRole("QuanTri"))
+                        {
+                            <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index"><i class="bi bi-speedometer2 me-2"></i>Trang quản trị</a></li>
+                        }
+                        else if (User.IsInRole("NhanVienKho"))
+                        {
+                            <li><a class="dropdown-item" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-box-seam me-2"></i>Cổng nhân viên kho</a></li>
+                        }
+                        else if (User.IsInRole("NhanVienGiaoHang"))
+                        {
+                            <li><a class="dropdown-item" asp-controller="Delivery" asp-action="Index"><i class="bi bi-truck me-2"></i>Cổng giao hàng</a></li>
+                        }
+                        <li><hr class="dropdown-divider" /></li>
+                        <li>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Đăng xuất</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            }
+            else
+            {
+                <a class="fn-auth-link" asp-controller="Account" asp-action="Login" title="Đăng nhập">
+                    <i class="bi bi-person-circle"></i><span>Đăng nhập</span>
+                </a>
+                <a class="fn-auth-btn" asp-controller="Account" asp-action="Register" title="Đăng ký">Đăng ký</a>
+            }
+        </div>
+    </div>
+</header>
+
+@if (TempData["Success"] != null)
+{
+    <div class="container mt-3">
+        <div class="alert alert-success alert-dismissible fade show rounded-3 border-0 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="container mt-3">
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 border-0 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    </div>
+}
+
+<main role="main">
+    @RenderBody()
+</main>
+
+@if (!hideFooter)
+{
+    <div class="fn-footer-wrap">
+        @if (usePromoFooter)
+        {
+            <div class="px-3">
+                <div class="fn-promo-banner">
+                    <div style="max-width: 440px;">
+                        <h2 class="text-white fw-semibold mb-4" style="font-size:40px;line-height:1.25;">Hôm nay,<br />ưu đãi giảm<br />đến 50%!</h2>
+                        <a asp-controller="Products" asp-action="Index" asp-route-sale="true" class="fn-btn-gold">Xem mọi sản phẩm</a>
+                    </div>
+                </div>
+            </div>
+        }
+        <footer class="fn-footer @(usePromoFooter ? "" : "fn-footer-flat")">
+            <div class="container" style="max-width: 1120px;">
+                <div class="row g-4">
+                    <div class="col-6 col-md-3">
+                        <h5>Công ty</h5>
+                        <ul>
+                            <li><a asp-controller="Home" asp-action="InteriorDesign">Về chúng tôi</a></li>
+                            <li><a asp-controller="Products" asp-action="Index">Sản phẩm nội thất</a></li>
+                            <li><a asp-controller="Home" asp-action="InteriorDesign">Thiết kế nội thất</a></li>
+                            <li><a asp-controller="Home" asp-action="Privacy">Liên hệ</a></li>
+                        </ul>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <h5>Hỗ trợ</h5>
+                        <ul>
+                            <li><a href="#" onclick="document.getElementById('fn-chat-box').classList.add('open');return false;">Trung tâm trợ giúp</a></li>
+                            <li><a asp-controller="Account" asp-action="Orders">Theo dõi đơn hàng</a></li>
+                            <li><a asp-controller="Home" asp-action="Privacy">Chính sách bảo hành</a></li>
+                        </ul>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <h5>Pháp lý</h5>
+                        <ul>
+                            <li><a asp-controller="Home" asp-action="Privacy">Chính sách cookie</a></li>
+                            <li><a asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a></li>
+                            <li><a asp-controller="Home" asp-action="Privacy">Điều khoản dịch vụ</a></li>
+                            <li><a asp-controller="Home" asp-action="Privacy">Quy định giao nhận</a></li>
+                        </ul>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <h5>Cài ứng dụng</h5>
+                        <div class="d-flex flex-column gap-2">
+                            <img src="/images/site/badge-google-play.png" alt="Google Play" style="width:155px;border-radius:8px;" />
+                            <img src="/images/site/badge-app-store.png" alt="App Store" style="width:155px;border-radius:8px;" />
+                        </div>
+                    </div>
+                </div>
+                <div class="border-top border-light border-opacity-25 mt-4 pt-3 d-flex flex-wrap justify-content-between small opacity-75">
+                    <span>© 2026 Furniturio — Hệ thống quản lý &amp; bán nội thất trực tuyến</span>
+                    <span>Đà Nẵng · Hotline: 0236 300 0001</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+}
+
+<!-- Chatbot Hỗ trợ (UC-K09) -->
+<button id="fn-chat-fab" class="fn-chat-fab" title="Hỗ trợ trực tuyến Furniturio">
+    <i class="bi bi-chat-dots-fill"></i>
+</button>
+<div id="fn-chat-box" class="fn-chat-box">
+    <div class="p-3 text-white d-flex justify-content-between align-items-center" style="background:var(--f-emerald-950)">
+        <div>
+            <div class="fw-semibold">Trợ lý Furniturio</div>
+            <div style="font-size:11.5px;color:#afccc2">Tư vấn nội thất &amp; tra cứu đơn 24/7</div>
+        </div>
+        <button id="fn-chat-close" class="btn btn-sm text-white"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div id="fn-chat-messages" class="fn-chat-messages">
+        <div class="fn-chat-msg bot">Xin chào! Tôi có thể giúp bạn tìm sofa, bàn ăn, kiểm tra mã giảm giá <b>WELCOME10</b> hoặc tra cứu đơn hàng.</div>
+    </div>
+    <form id="fn-chat-form" class="p-2 border-top d-flex gap-2 bg-white">
+        <input id="fn-chat-input" type="text" class="form-control form-control-sm rounded-pill" placeholder="Nhập câu hỏi..." />
+        <button type="submit" class="btn btn-sm fn-btn-emerald rounded-pill px-3"><i class="bi bi-send"></i></button>
+    </form>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/furniturio.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

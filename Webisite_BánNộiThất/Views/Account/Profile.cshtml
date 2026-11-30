@@ -1,0 +1,215 @@
+@model CustomerProfileVm
+@{
+    ViewData["Title"] = "Thông tin tài khoản";
+    int points = Model.Profile.DiemTichLuy;
+    string tier = points >= 2000 ? "Thành viên Vàng" : points >= 500 ? "Thành viên Bạc" : "Thành viên Mới";
+    int nextGoal = points >= 2000 ? 5000 : 2000;
+    int pct = Math.Min(100, (int)Math.Round(points * 100.0 / nextGoal));
+}
+<div class="container py-4" style="max-width:1240px;">
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <partial name="_AccountSidebar" model='(Model.User.HoTen, Model.User.Email, Model.ActiveTab)' />
+        </div>
+        <div class="col-lg-9">
+            @if (Model.ActiveTab == "wishlist")
+            {
+                <h2 class="fw-bold mb-1">Sản phẩm yêu thích</h2>
+                <p class="text-muted small mb-4">Các mẫu nội thất bạn đã lưu để cân nhắc mua sắm</p>
+                @if (Model.WishlistProducts.Count == 0)
+                {
+                    <div class="fn-card text-center py-5">
+                        <i class="bi bi-heart fs-1 text-muted"></i>
+                        <h5 class="mt-3">Chưa có sản phẩm yêu thích</h5>
+                        <a asp-controller="Products" asp-action="Index" class="fn-btn-emerald mt-2">Khám phá ngay</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="row g-4">
+                        @foreach (var item in Model.WishlistProducts)
+                        {
+                            <div class="col-md-4">
+                                <div class="fn-product-card">
+                                    <a asp-controller="Products" asp-action="Detail" asp-route-id="@item.MaSanPham" class="fn-product-thumb">
+                                        <img src="@item.AnhChinh" alt="@item.TenSanPham" loading="lazy" decoding="async"
+                                             onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+                                    </a>
+                                    <div class="p-3">
+                                        <a asp-controller="Products" asp-action="Detail" asp-route-id="@item.MaSanPham" class="fw-bold text-dark d-block mb-1">@item.TenSanPham</a>
+                                        <div class="fw-bold" style="color:#006436;">@item.GiaBanCuoi.ToString("N0")đ</div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else if (Model.ActiveTab == "reviews")
+            {
+                <h2 class="fw-bold mb-1">Đánh giá của tôi</h2>
+                <p class="text-muted small mb-4">Lịch sử nhận xét bạn đã gửi cho sản phẩm Furniturio</p>
+                @if (Model.MyReviews.Count == 0)
+                {
+                    <div class="fn-card text-center py-5">
+                        <i class="bi bi-star fs-1 text-muted"></i>
+                        <h5 class="mt-3">Bạn chưa viết đánh giá nào</h5>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var rv in Model.MyReviews)
+                        {
+                            <div class="fn-card d-flex justify-content-between align-items-center">
+                                <div>
+                                    <a asp-controller="Products" asp-action="Detail" asp-route-id="@rv.MaSanPham" class="fw-bold text-dark">@rv.SanPham?.TenSanPham</a>
+                                    <div style="color:#d7b72c;">@string.Concat(Enumerable.Repeat("★", rv.SoSao))</div>
+                                    <p class="mb-1 small">@rv.BinhLuan</p>
+                                    <div class="text-muted" style="font-size:12px;">@rv.NgayTao.ToString("dd/MM/yyyy")</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <!-- Profile View matching Figma 52:843 -->
+                <h2 class="fw-bold mb-1">Thông tin tài khoản</h2>
+                <p class="text-muted small mb-4">Quản lý thông tin cá nhân, địa chỉ, mật khẩu và thành viên của bạn</p>
+
+                <div class="row g-4">
+                    <div class="col-lg-7 d-flex flex-column gap-4">
+                        <div class="fn-card">
+                            <h6 class="fw-bold mb-3"><i class="bi bi-person me-2" style="color:#006436;"></i>Thông tin cá nhân</h6>
+                            <form asp-action="UpdateProfile" method="post" class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Họ và tên *</label>
+                                    <input name="hoTen" value="@Model.User.HoTen" class="form-control rounded-3" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Giới tính</label>
+                                    <select name="gioiTinh" class="form-select rounded-3">
+                                        <option value="">Chọn giới tính</option>
+                                        <option value="M" selected="@(Model.Profile.GioiTinh == "M")">Nam</option>
+                                        <option value="F" selected="@(Model.Profile.GioiTinh == "F")">Nữ</option>
+                                        <option value="O" selected="@(Model.Profile.GioiTinh == "O")">Khác</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Số điện thoại *</label>
+                                    <input name="soDienThoai" value="@Model.User.SoDienThoai" class="form-control rounded-3" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Email *</label>
+                                    <input value="@Model.User.Email" class="form-control rounded-3 bg-light" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Ngày sinh</label>
+                                    <input name="ngaySinh" type="date" value="@(Model.Profile.NgaySinh?.ToString("yyyy-MM-dd"))" class="form-control rounded-3" />
+                                </div>
+                                <div class="col-12 d-flex justify-content-end gap-2">
+                                    <button type="submit" class="fn-btn-emerald">Lưu thay đổi</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="fn-card">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold mb-0"><i class="bi bi-geo-alt me-2" style="color:#006436;"></i>Địa chỉ nhận hàng</h6>
+                                <button type="button" class="btn btn-sm btn-outline-success rounded-3" data-bs-toggle="modal" data-bs-target="#addAddrModal">+ Thêm địa chỉ mới</button>
+                            </div>
+                            @foreach (var addr in Model.Addresses)
+                            {
+                                <div class="p-3 rounded-3 border mb-2 @(addr.LaMacDinh ? "bg-success bg-opacity-10 border-success" : "")">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <strong>@addr.TenNguoiNhan</strong> · <span class="small">@addr.SdtNguoiNhan</span>
+                                            @if (addr.LaMacDinh) { <span class="badge-pill badge-success ms-2">Mặc định</span> }
+                                            <div class="small text-muted mt-1">@addr.DiaChiCuThe, @addr.PhuongXa, @addr.QuanHuyen, @addr.TinhThanh</div>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            @if (!addr.LaMacDinh)
+                                            {
+                                                <form asp-action="SetDefaultAddress" method="post">
+                                                    <input type="hidden" name="id" value="@addr.MaDiaChi" />
+                                                    <button type="submit" class="btn btn-sm btn-link text-success p-0">Đặt mặc định</button>
+                                                </form>
+                                            }
+                                            <form asp-action="DeleteAddress" method="post">
+                                                <input type="hidden" name="id" value="@addr.MaDiaChi" />
+                                                <button type="submit" class="btn btn-sm btn-link text-danger p-0">Xóa</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="col-lg-5 d-flex flex-column gap-4">
+                        <div class="fn-card">
+                            <h6 class="fw-bold mb-3"><i class="bi bi-award me-2" style="color:#006436;"></i>Hạng thành viên</h6>
+                            <div class="p-3 rounded-3" style="background:#d8f3de;">
+                                <div class="fw-bold fs-5" style="color:#006436;">@tier</div>
+                                <div class="small text-muted mb-2">Tích lũy: @points.ToString("N0") điểm</div>
+                                <div class="progress mb-2" style="height:8px;">
+                                    <div class="progress-bar bg-success" style="width:@pct%"></div>
+                                </div>
+                                <div class="d-flex justify-content-between small text-muted">
+                                    <span>@points / @nextGoal điểm</span>
+                                    <span>@pct%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="fn-card">
+                            <h6 class="fw-bold mb-3"><i class="bi bi-lock me-2" style="color:#006436;"></i>Đổi mật khẩu</h6>
+                            <form asp-action="ChangePassword" method="post" class="d-flex flex-column gap-3">
+                                <div>
+                                    <label class="form-label small fw-semibold">Mật khẩu hiện tại *</label>
+                                    <input type="password" name="currentPassword" class="form-control rounded-3" required />
+                                </div>
+                                <div>
+                                    <label class="form-label small fw-semibold">Mật khẩu mới *</label>
+                                    <input type="password" name="newPassword" class="form-control rounded-3" required />
+                                </div>
+                                <div>
+                                    <label class="form-label small fw-semibold">Xác nhận mật khẩu mới *</label>
+                                    <input type="password" name="confirmNewPassword" class="form-control rounded-3" required />
+                                </div>
+                                <button type="submit" class="fn-btn-emerald w-100">Cập nhật mật khẩu</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Add Address Modal -->
+<div class="modal fade" id="addAddrModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="SaveAddress" method="post" class="modal-content rounded-4">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">Thêm địa chỉ nhận hàng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body row g-3">
+                <div class="col-6"><label class="form-label small">Người nhận</label><input name="tenNguoiNhan" class="form-control" required /></div>
+                <div class="col-6"><label class="form-label small">Số điện thoại</label><input name="sdtNguoiNhan" class="form-control" required /></div>
+                <div class="col-4"><label class="form-label small">Tỉnh/Thành</label><input name="tinhThanh" value="Đà Nẵng" class="form-control" required /></div>
+                <div class="col-4"><label class="form-label small">Quận/Huyện</label><input name="quanHuyen" class="form-control" required /></div>
+                <div class="col-4"><label class="form-label small">Phường/Xã</label><input name="phuongXa" class="form-control" required /></div>
+                <div class="col-12"><label class="form-label small">Địa chỉ cụ thể</label><input name="diaChiCuThe" class="form-control" required /></div>
+                <div class="col-12"><div class="form-check"><input type="checkbox" name="laMacDinh" value="true" class="form-check-input" id="chkDef" /><label for="chkDef" class="form-check-label small">Đặt làm mặc định</label></div></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="fn-btn-emerald">Lưu địa chỉ</button>
+            </div>
+        </form>
+    </div>
+</div>

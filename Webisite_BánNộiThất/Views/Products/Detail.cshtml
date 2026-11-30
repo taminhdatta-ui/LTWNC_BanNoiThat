@@ -1,0 +1,402 @@
+@model ProductDetailVm
+@{
+    ViewData["Title"] = Model.Product.TenSanPham;
+    var p = Model.Product;
+    var gallery = Model.GalleryImages.Count > 0
+        ? Model.GalleryImages
+        : new List<string> { ProductImageHelper.FallbackImageUrl };
+    var mainImg = gallery[0];
+    bool has3D = !string.IsNullOrEmpty(Model.Model3DUrl);
+}
+
+<div class="container py-4" style="max-width:1200px;">
+    <nav class="small text-muted mb-4">
+        <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+        <span class="mx-2">›</span>
+        <a asp-controller="Products" asp-action="Index" asp-route-category="@p.DanhMuc?.DuongDan">@(p.DanhMuc?.TenDanhMuc ?? "Sản phẩm")</a>
+        <span class="mx-2">›</span>
+        <span class="text-dark fw-semibold">@p.TenSanPham</span>
+    </nav>
+
+    <div class="row g-5 align-items-start">
+        <!-- Left Interactive Product Gallery (+ optional 3D Viewer) -->
+        <div class="col-lg-6">
+            @if (has3D)
+            {
+                <div class="fn-media-tabs mb-3" id="pd-media-tabs" role="tablist" aria-label="Chế độ xem sản phẩm">
+                    <button type="button" class="fn-media-tab active" data-media-mode="2d" role="tab" aria-selected="true">
+                        <i class="bi bi-images me-1"></i>Ảnh 2D (@gallery.Count)
+                    </button>
+                    <button type="button" class="fn-media-tab" data-media-mode="3d" role="tab" aria-selected="false">
+                        <i class="bi bi-box me-1"></i>Xem 3D <span class="fn-3d-badge">360°</span>
+                    </button>
+                </div>
+            }
+
+            <div id="pd-view-2d">
+                <div class="fn-gallery" id="pd-gallery" data-gallery-images='@System.Text.Json.JsonSerializer.Serialize(gallery)'>
+                    <div class="fn-gallery-stage" id="pd-gallery-stage" title="Rê chuột để phóng to hoặc nhấn để xem toàn màn hình">
+                        <img id="pd-main-img" src="@mainImg" alt="@p.TenSanPham" class="fn-gallery-main-img" decoding="async"
+                             onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+
+                        @if (gallery.Count > 1)
+                        {
+                            <button type="button" class="fn-gallery-nav fn-gallery-prev" id="pd-gallery-prev" aria-label="Ảnh trước">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                            <button type="button" class="fn-gallery-nav fn-gallery-next" id="pd-gallery-next" aria-label="Ảnh tiếp theo">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                            <span class="fn-gallery-counter" id="pd-gallery-counter">1 / @gallery.Count</span>
+                        }
+
+                        <button type="button" class="fn-gallery-zoom-btn" id="pd-gallery-fullscreen" aria-label="Xem toàn màn hình" title="Xem toàn màn hình">
+                            <i class="bi bi-arrows-fullscreen"></i>
+                        </button>
+                    </div>
+
+                    @if (gallery.Count > 1)
+                    {
+                        <div class="fn-gallery-thumbs mt-3" id="pd-gallery-thumbs">
+                            @for (int i = 0; i < gallery.Count; i++)
+                            {
+                                var img = gallery[i];
+                                <button type="button"
+                                        class="fn-gallery-thumb @(i == 0 ? "active" : "")"
+                                        data-gallery-index="@i"
+                                        aria-label="Xem ảnh @(i + 1) của @p.TenSanPham">
+                                    <img src="@img" alt="@p.TenSanPham - ảnh @(i + 1)" loading="lazy" decoding="async"
+                                         onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (has3D)
+            {
+                <div id="pd-view-3d" hidden>
+                    <div class="fn-3d-stage" id="pd-3d-stage">
+                        <model-viewer id="pd-model-viewer"
+                                      class="fn-model-viewer"
+                                      data-model-src="@Model.Model3DUrl"
+                                      poster="@mainImg"
+                                      alt="Mô hình 3D @p.TenSanPham"
+                                      camera-controls
+                                      touch-action="pan-y"
+                                      auto-rotate-delay="1000"
+                                      rotation-per-second="24deg"
+                                      shadow-intensity="0.85"
+                                      shadow-softness="0.8"
+                                      exposure="1.05"
+                                      camera-orbit="35deg 72deg 105%"
+                                      min-camera-orbit="auto 20deg 55%"
+                                      max-camera-orbit="auto 110deg 200%">
+                        </model-viewer>
+
+                        <div id="pd-3d-loading" class="fn-3d-overlay">
+                            <div class="spinner-border text-success mb-2" role="status" aria-hidden="true"></div>
+                            <div class="small fw-semibold text-dark">Đang tải mô hình 3D...</div>
+                        </div>
+
+                        <div id="pd-3d-error" class="fn-3d-overlay" hidden>
+                            <i class="bi bi-exclamation-triangle fs-2 text-warning mb-2"></i>
+                            <div class="fw-semibold text-dark mb-1">Không thể tải mô hình 3D</div>
+                            <div class="small text-muted mb-3">Tệp mô hình không tồn tại hoặc thiết bị chưa hỗ trợ WebGL.</div>
+                            <button type="button" class="fn-btn-emerald btn-sm" id="pd-3d-fallback-2d">
+                                <i class="bi bi-images me-1"></i>Quay về ảnh 2D
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="fn-3d-controls mt-3">
+                        <button type="button" class="fn-3d-ctrl-btn" id="pd-3d-zoom-in" title="Phóng to">
+                            <i class="bi bi-zoom-in"></i><span>Phóng to</span>
+                        </button>
+                        <button type="button" class="fn-3d-ctrl-btn" id="pd-3d-zoom-out" title="Thu nhỏ">
+                            <i class="bi bi-zoom-out"></i><span>Thu nhỏ</span>
+                        </button>
+                        <button type="button" class="fn-3d-ctrl-btn" id="pd-3d-autorotate" title="Bật/tắt tự xoay" aria-pressed="false">
+                            <i class="bi bi-arrow-repeat"></i><span>Tự xoay</span>
+                        </button>
+                        <button type="button" class="fn-3d-ctrl-btn" id="pd-3d-reset" title="Khôi phục góc nhìn mặc định">
+                            <i class="bi bi-arrow-counterclockwise"></i><span>Mặc định</span>
+                        </button>
+                    </div>
+                    <div class="small text-muted mt-2 text-center">
+                        <i class="bi bi-hand-index me-1"></i>Kéo chuột hoặc chạm để xoay 360° · Cuộn hoặc chụm ngón tay để phóng to / thu nhỏ
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Right Info matching Figma 8:2 -->
+        <div class="col-lg-6">
+            <h1 class="fw-semibold mb-2" style="color:#17533f;font-size:clamp(32px,4vw,52px);line-height:1.15;">@p.TenSanPham</h1>
+            <p class="text-muted fs-6 mb-4" style="line-height:1.65;">@(p.MoTa ?? "Thiết kế tinh tế chuẩn Bắc Âu, chất liệu bền đẹp mang lại cảm giác thư giãn tuyệt vời cho không gian sống.")</p>
+
+            <div class="d-flex align-items-baseline gap-3 mb-4">
+                <span class="fw-bold" style="color:#17533f;font-size:38px;">@p.GiaBanCuoi.ToString("N0") VNĐ</span>
+                @if (p.PhanTramGiam > 0)
+                {
+                    <span class="text-muted text-decoration-line-through fs-5">@p.GiaBan.ToString("N0")đ</span>
+                    <span class="fw-semibold" style="color:#26775f;">(Giảm @p.PhanTramGiam.ToString("0")%)</span>
+                }
+            </div>
+
+            <div class="mb-4">
+                <div class="text-muted mb-2">Màu sắc: <strong class="text-dark">@(p.MauSac ?? "Tiêu chuẩn")</strong></div>
+                <div class="d-flex gap-2">
+                    <span class="rounded-circle border border-2 border-dark p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#374151;"></span></span>
+                    <span class="rounded-circle p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#7ea3b0;"></span></span>
+                    <span class="rounded-circle p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#e5d2b5;"></span></span>
+                    <span class="rounded-circle p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#26775f;"></span></span>
+                </div>
+            </div>
+
+            <form asp-controller="Cart" asp-action="Add" method="post" class="d-flex flex-wrap align-items-center gap-3 mb-4">
+                <input type="hidden" name="productId" value="@p.MaSanPham" />
+                <div class="input-group" style="width:120px;height:52px;">
+                    <button type="button" class="btn btn-outline-secondary" onclick="const q=document.getElementById('pd-qty');q.value=Math.max(1,parseInt(q.value)-1)">-</button>
+                    <input id="pd-qty" name="quantity" type="number" value="1" min="1" max="@Math.Max(1, Model.TonKhaDung)" class="form-control text-center fw-semibold" />
+                    <button type="button" class="btn btn-outline-secondary" onclick="const q=document.getElementById('pd-qty');q.value=Math.min(@Math.Max(1, Model.TonKhaDung),parseInt(q.value)+1)">+</button>
+                </div>
+
+                <button type="submit" class="btn text-white fw-semibold px-4" style="background:#26775f;height:52px;min-width:210px;border-radius:4px;" @(Model.TonKhaDung <= 0 ? "disabled" : "")>
+                    @(Model.TonKhaDung > 0 ? "THÊM VÀO GIỎ" : "TẠM HẾT HÀNG")
+                </button>
+
+                <button type="button" onclick="toggleWishlistAjax(@p.MaSanPham, this)" class="btn btn-outline-secondary rounded-circle d-inline-flex align-items-center justify-content-center" style="width:48px;height:48px;">
+                    <i class="bi @(Model.IsWishlisted ? "bi-heart-fill text-danger" : "bi-heart")"></i>
+                </button>
+            </form>
+
+            <div class="d-flex flex-wrap align-items-center gap-4 pb-4 mb-4 border-bottom">
+                <a href="#reviews-section" class="d-inline-flex align-items-center gap-2 text-decoration-none">
+                    <span class="fs-5"><partial name="_StarRating" model="@Model.SaoTrungBinh" /></span>
+                    <span class="small text-muted">
+                        @if (Model.SoDanhGia > 0)
+                        {
+                            <strong class="text-dark">@Model.SaoTrungBinh.ToString("0.0")</strong><span>/5 (@Model.SoDanhGia đánh giá)</span>
+                        }
+                        else
+                        {
+                            <span>Chưa có đánh giá</span>
+                        }
+                    </span>
+                </a>
+                <div class="fw-medium small">Bảo hành @p.BaoHanhThang tháng</div>
+                <span class="badge-pill badge-success"><i class="bi bi-truck"></i> Miễn phí giao hàng</span>
+                <span class="small text-muted">Còn <strong>@Model.TonKhaDung</strong> sản phẩm</span>
+            </div>
+
+            <h6 class="fw-semibold mb-3">Thông số kỹ thuật</h6>
+            <div class="row g-2 small">
+                <div class="col-4 text-muted">Mã SKU</div><div class="col-8 fw-medium">@p.MaSKU</div>
+                <div class="col-4 text-muted">Chất liệu</div><div class="col-8 fw-medium">@(p.ChatLieu ?? "Gỗ tự nhiên & vải cao cấp")</div>
+                <div class="col-4 text-muted">Kích thước</div><div class="col-8 fw-medium">@(p.ChieuDaiCm.HasValue ? $"{p.ChieuRongCm:0} × {p.ChieuDaiCm:0} × {p.ChieuCaoCm:0} cm" : "Tiêu chuẩn")</div>
+                <div class="col-4 text-muted">Trọng lượng</div><div class="col-8 fw-medium">@(p.CanNangKg.HasValue ? $"{p.CanNangKg:0.#} kg" : "—")</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reviews Section (UC-K08 / UC-K10) -->
+    <section id="reviews-section" class="mt-5 pt-4 border-top">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <h3 class="fw-bold mb-0" style="color:#17533f;">Đánh giá từ khách hàng (@Model.SoDanhGia)</h3>
+            <span class="fw-semibold text-muted">
+                @if (Model.SoDanhGia > 0)
+                {
+                    <span>Điểm trung bình: <strong class="text-dark">@Model.SaoTrungBinh.ToString("0.0") / 5</strong></span>
+                }
+                else
+                {
+                    <span>Chưa có lượt đánh giá</span>
+                }
+            </span>
+        </div>
+
+        <!-- Rating Overview & 1-5 Star Distribution -->
+        <div class="fn-card mb-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-md-4 text-center">
+                    <div class="fw-bold" style="color:#17533f;font-size:44px;line-height:1;">
+                        @Model.SaoTrungBinh.ToString("0.0")<span class="fs-5 text-muted fw-normal"> / 5</span>
+                    </div>
+                    <div class="fs-5 my-2">
+                        <partial name="_StarRating" model="@Model.SaoTrungBinh" />
+                    </div>
+                    <div class="small text-muted">
+                        @(Model.SoDanhGia > 0 ? $"Dựa trên {Model.SoDanhGia} lượt đánh giá" : "Chưa có đánh giá nào")
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="d-flex flex-column gap-2">
+                        @for (int star = 5; star >= 1; star--)
+                        {
+                            int count = Model.StarDistribution.GetValueOrDefault(star, 0);
+                            int pct = Model.SoDanhGia > 0 ? (int)Math.Round(count * 100.0 / Model.SoDanhGia) : 0;
+                            <div class="d-flex align-items-center gap-3 small">
+                                <span class="fw-semibold text-nowrap" style="width:46px;">@star <i class="bi bi-star-fill" style="color:#d7b72c;"></i></span>
+                                <div class="progress flex-grow-1" style="height:10px;background:#edf1ee;">
+                                    <div class="progress-bar" role="progressbar" style="width:@pct%;background:#006436;" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                <span class="text-muted text-end text-nowrap" style="width:74px;">@count (@pct%)</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.CanReview)
+        {
+            <div class="fn-card mb-4">
+                <h6 class="fw-bold mb-3" style="color:#17533f;">Viết đánh giá của bạn</h6>
+                <form asp-action="AddReview" method="post" class="row g-3">
+                    <input type="hidden" name="maSanPham" value="@p.MaSanPham" />
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Số sao</label>
+                        <select name="soSao" class="form-select">
+                            <option value="5">★★★★★ (5 sao)</option>
+                            <option value="4">★★★★☆ (4 sao)</option>
+                            <option value="3">★★★☆☆ (3 sao)</option>
+                            <option value="2">★★☆☆☆ (2 sao)</option>
+                            <option value="1">★☆☆☆☆ (1 sao)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold small">Nhận xét của bạn</label>
+                        <input type="text" name="binhLuan" maxlength="1000" class="form-control" placeholder="Chia sẻ trải nghiệm sử dụng sản phẩm..." required />
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="fn-btn-emerald w-100">Gửi đánh giá</button>
+                    </div>
+                </form>
+            </div>
+        }
+        else if (User.Identity?.IsAuthenticated == true && User.IsInRole("KhachHang"))
+        {
+            <div class="small text-muted mb-3">
+                <i class="bi bi-info-circle me-1"></i>
+                @(Model.HasReviewed
+                    ? "Bạn đã gửi đánh giá cho sản phẩm này."
+                    : "Bạn có thể viết đánh giá sau khi đơn hàng chứa sản phẩm này được hoàn tất.")
+            </div>
+        }
+        else if (User.Identity?.IsAuthenticated != true)
+        {
+            <div class="small text-muted mb-3">
+                <i class="bi bi-info-circle me-1"></i>
+                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="fw-semibold text-decoration-underline" style="color:#006436;">Đăng nhập</a> bằng tài khoản khách hàng đã mua hàng để gửi đánh giá.
+            </div>
+        }
+
+        @if (Model.Reviews.Count == 0)
+        {
+            <div class="fn-card text-center py-4 text-muted">
+                <i class="bi bi-chat-square-text fs-3 d-block mb-2 opacity-50"></i>
+                Chưa có đánh giá nào cho sản phẩm này.
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var rv in Model.Reviews)
+                {
+                    <div class="col-md-6">
+                        <div class="fn-card h-100 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <strong class="d-block">@(rv.KhachHang?.NguoiDung?.HoTen ?? "Khách hàng")</strong>
+                                    <span class="small text-muted">@rv.NgayTao.ToString("dd/MM/yyyy HH:mm")</span>
+                                </div>
+                                <div class="text-nowrap small">
+                                    <partial name="_StarRating" model="@((double)rv.SoSao)" />
+                                    <span class="text-muted ms-1 fw-semibold">@rv.SoSao/5</span>
+                                </div>
+                            </div>
+                            <p class="mb-0 text-dark" style="line-height:1.55;">@rv.BinhLuan</p>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <!-- Related Products matching Figma 8:5 -->
+    <section class="mt-5 pt-4">
+        <h2 class="text-center fw-semibold mb-5" style="color:#17533f;font-size:38px;">Có thể bạn cũng thích</h2>
+        <div class="row g-4">
+            @foreach (var rel in Model.RelatedProducts.Take(4))
+            {
+                <div class="col-6 col-md-3">
+                    <div class="fn-product-card">
+                        <a asp-action="Detail" asp-route-id="@rel.MaSanPham" class="fn-product-thumb">
+                            <img src="@rel.AnhChinh" alt="@rel.TenSanPham" loading="lazy" decoding="async"
+                                 onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+                        </a>
+                        <div class="p-3">
+                            <a asp-action="Detail" asp-route-id="@rel.MaSanPham" class="fw-bold text-dark d-block mb-1">@rel.TenSanPham</a>
+                            <div class="small text-muted mb-2">@(rel.ChatLieu ?? rel.TenDanhMuc)</div>
+                            <div class="fw-bold mb-1" style="color:#242424;">@rel.GiaBanCuoi.ToString("N0") VNĐ</div>
+                            <div class="small d-flex align-items-center gap-1">
+                                <partial name="_StarRating" model="@rel.SaoTrungBinh" />
+                                <span class="text-muted">@(rel.SoDanhGia > 0 ? $"{rel.SaoTrungBinh:0.0} ({rel.SoDanhGia})" : "(0)")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="text-center mt-4">
+            <a asp-action="Index" class="btn text-white fw-semibold px-5 py-2" style="background:#26775f;border-radius:4px;">XEM THÊM</a>
+        </div>
+    </section>
+</div>
+
+<!-- Fullscreen Lightbox Viewer -->
+<div id="fn-lightbox" class="fn-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh toàn màn hình @p.TenSanPham" hidden>
+    <div class="fn-lightbox-topbar">
+        <div class="d-flex align-items-center gap-3 text-white">
+            <span class="fn-lightbox-counter" id="fn-lb-counter">1 / @gallery.Count</span>
+            <span class="small opacity-75 d-none d-sm-inline text-truncate" style="max-width:320px;">@p.TenSanPham</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="fn-lb-btn" id="fn-lb-zoom" aria-label="Phóng to / Thu nhỏ" title="Phóng to / Thu nhỏ">
+                <i class="bi bi-zoom-in"></i>
+            </button>
+            <button type="button" class="fn-lb-btn" id="fn-lb-close" aria-label="Đóng" title="Đóng (Esc)">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+    <div class="fn-lightbox-body" id="fn-lb-body">
+        @if (gallery.Count > 1)
+        {
+            <button type="button" class="fn-lb-arrow fn-lb-prev" id="fn-lb-prev" aria-label="Ảnh trước">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+        }
+        <img id="fn-lb-img" src="@mainImg" alt="@p.TenSanPham" class="fn-lb-img"
+             onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+        @if (gallery.Count > 1)
+        {
+            <button type="button" class="fn-lb-arrow fn-lb-next" id="fn-lb-next" aria-label="Ảnh tiếp theo">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+        }
+    </div>
+    @if (gallery.Count > 1)
+    {
+        <div class="fn-lightbox-thumbs" id="fn-lb-thumbs">
+            @for (int i = 0; i < gallery.Count; i++)
+            {
+                <button type="button" class="fn-lb-thumb @(i == 0 ? "active" : "")" data-lb-index="@i" aria-label="Chọn ảnh @(i + 1)">
+                    <img src="@gallery[i]" alt="" onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+                </button>
+            }
+        </div>
+    }
+</div>

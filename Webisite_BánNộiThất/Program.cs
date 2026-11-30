@@ -1,0 +1,249 @@
+using System.Reflection;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Unicode;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.WebEncoders;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Website_BánNộiThất.Data;
+using Website_BánNộiThất.Models.Api;
+using Website_BánNộiThất.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllersWithViews()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Dữ liệu không hợp lệ." : e.ErrorMessage)
+                .Distinct()
+                .ToList();
+            return new BadRequestObjectResult(ApiResponse<object>.Fail("Dữ liệu đầu vào không hợp lệ.", errors));
+        };
+    });
+
+builder.Services.Configure<WebEncoderOptions>(options =>
+{
+    options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All);
+});
+
+builder.Services.AddDbContext<FurniturioDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "FurniturioApi";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "FurniturioClients";
+if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Thiếu cấu hình Jwt:Key (>= 32 bytes). Vui lòng thiết lập qua 'dotnet user-secrets set \"Jwt:Key\" \"...\"' hoặc biến môi trường Jwt__Key.");
+}
+
+static Task WriteApiAuthErrorAsync(HttpContext ctx, int statusCode, string message)
+{
+    ctx.Response.StatusCode = statusCode;
+    ctx.Response.ContentType = "application/json; charset=utf-8";
+    return ctx.Response.WriteAsync(JsonSerializer.Serialize(
+        ApiResponse<object>.Fail(message),
+        new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+}
+
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = "SmartAuth";
+        options.DefaultAuthenticateScheme = "SmartAuth";
+        options.DefaultChallengeScheme = "SmartAuth";
+    })
+    .AddPolicyScheme("SmartAuth", "Cookie or JWT Bearer", options =>
+    {
+        options.ForwardDefaultSelector = ctx =>
+        {
+            var auth = ctx.Request.Headers.Authorization.ToString();
+            return auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                ? JwtBearerDefaults.AuthenticationScheme
+                : CookieAuthenticationDefaults.AuthenticationScheme;
+        };
+    })
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.AccessDeniedPath = "/Account/AccessDenied";
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.SlidingExpiration = true;
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnRedirectToLogin = ctx =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api"))
+                    return WriteApiAuthErrorAsync(ctx.HttpContext, StatusCodes.Status401Unauthorized, "Vui lòng đăng nhập hoặc cung cấp Bearer token hợp lệ.");
+                ctx.Response.Redirect(ctx.RedirectUri);
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = ctx =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api"))
+                    return WriteApiAuthErrorAsync(ctx.HttpContext, StatusCodes.Status403Forbidden, "Bạn không có quyền truy cập tài nguyên này.");
+                ctx.Response.Redirect(ctx.RedirectUri);
+                return Task.CompletedTask;
+            }
+        };
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ClockSkew = TimeSpan.Zero
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = ctx =>
+            {
+                ctx.HandleResponse();
+                var msg = ctx.AuthenticateFailure is SecurityTokenExpiredException
+                    ? "Token đã hết hạn."
+                    : "Token không hợp lệ hoặc thiếu xác thực.";
+                return WriteApiAuthErrorAsync(ctx.HttpContext, StatusCodes.Status401Unauthorized, msg);
+            },
+            OnForbidden = ctx =>
+                WriteApiAuthErrorAsync(ctx.HttpContext, StatusCodes.Status403Forbidden, "Bạn không có quyền thực hiện thao tác này.")
+        };
+    });
+
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(12);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<JwtTokenService>();
+builder.Services.AddScoped<OrderWorkflowService>();
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.DocInclusionPredicate((docName, apiDesc) =>
+        apiDesc.RelativePath != null &&
+        apiDesc.RelativePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase));
+
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Furniturio RESTful API",
+        Version = "v1",
+        Description = "Hệ thống RESTful API cho cửa hàng nội thất Furniturio (Sản phẩm, Danh mục, Đánh giá, Người dùng, Giỏ hàng, Đơn hàng, Quản trị)."
+    });
+
+    var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    if (File.Exists(xmlPath))
+        options.IncludeXmlComments(xmlPath);
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Nhập JWT Bearer token lấy từ POST /api/auth/login (chỉ cần dán token, không cần gõ chữ Bearer)."
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
+
+var app = builder.Build();
+
+await DbInitializerService.EnsureSeededAsync(app.Services);
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Furniturio API v1");
+        options.RoutePrefix = "swagger";
+    });
+}
+else
+{
+    app.UseExceptionHandler(errApp =>
+    {
+        errApp.Run(async ctx =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api"))
+            {
+                await WriteApiAuthErrorAsync(ctx, StatusCodes.Status500InternalServerError, "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.");
+                return;
+            }
+            ctx.Response.Redirect("/Home/Error");
+        });
+    });
+    app.UseHsts();
+}
+
+// Bắt lỗi chưa xử lý riêng cho /api trong cả Development để luôn trả JSON chuẩn thay vì trang HTML
+app.Use(async (ctx, next) =>
+{
+    if (!ctx.Request.Path.StartsWithSegments("/api"))
+    {
+        await next();
+        return;
+    }
+
+    try
+    {
+        await next();
+    }
+    catch (Exception)
+    {
+        if (!ctx.Response.HasStarted)
+            await WriteApiAuthErrorAsync(ctx, StatusCodes.Status500InternalServerError, "Đã xảy ra lỗi xử lý yêu cầu API.");
+    }
+});
+
+app.UseHttpsRedirection();
+
+var contentTypes = new FileExtensionContentTypeProvider();
+contentTypes.Mappings[".glb"] = "model/gltf-binary";
+contentTypes.Mappings[".gltf"] = "model/gltf+json";
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = contentTypes
+});
+
+app.UseRouting();
+app.UseSession();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapStaticAssets();
+
+app.MapControllers();
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}")
+    .WithStaticAssets();
+
+app.Run();

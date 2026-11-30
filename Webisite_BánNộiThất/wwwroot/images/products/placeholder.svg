@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Hình ảnh sản phẩm Furniturio">
+  <rect width="800" height="600" fill="#f3f6f4"/>
+  <rect x="36" y="36" width="728" height="528" rx="24" fill="#ffffff" stroke="#e2e8e4" stroke-width="2"/>
+  <g fill="none" stroke="#17533f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.72">
+    <path d="M240 315v-55c0-18 14-32 32-32h256c18 0 32 14 32 32v55"/>
+    <path d="M210 315c0-16 13-28 28-28h24c15 0 28 12 28 28v25h220v-25c0-16 13-28 28-28h24c15 0 28 12 28 28v65H210v-65z"/>
+    <path d="M240 380v32M560 380v32"/>
+  </g>
+  <text x="400" y="472" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#687386">
+    Furniturio · Ảnh sản phẩm đang cập nhật
+  </text>
+</svg>

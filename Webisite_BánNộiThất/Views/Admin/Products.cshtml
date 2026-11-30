@@ -1,0 +1,196 @@
+@model List<SanPham>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Quản lý sản phẩm";
+    ViewBag.AdminNav = "products";
+    var categories = ViewBag.Categories as List<DanhMuc> ?? new();
+    var suppliers = ViewBag.Suppliers as List<NhaCungCap> ?? new();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Quản lý sản phẩm</h2>
+        <div class="text-muted small">Quản lý danh mục, giá bán và tồn kho sản phẩm nội thất của bạn.</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="fn-btn-emerald btn-sm py-2 px-3" onclick="openProductModal()"><i class="bi bi-plus-lg"></i> Thêm sản phẩm</button>
+    </div>
+</div>
+
+<!-- 4 KPI cards matching Figma 61:533 -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Tổng sản phẩm</div><div class="fn-kpi-value">@ViewBag.AllCount</div></div><div class="fn-kpi-icon"><i class="bi bi-box"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Đang kinh doanh</div><div class="fn-kpi-value">@ViewBag.ActiveCount</div></div><div class="fn-kpi-icon"><i class="bi bi-check-circle"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Ngừng / Ẩn</div><div class="fn-kpi-value">@ViewBag.StoppedCount</div></div><div class="fn-kpi-icon"><i class="bi bi-pause-circle"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Sắp hết hàng</div><div class="fn-kpi-value text-warning">@ViewBag.LowStockCount</div></div><div class="fn-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-exclamation-triangle"></i></div></div></div>
+</div>
+
+<!-- Filter bar -->
+<div class="fn-card mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Tìm kiếm sản phẩm</label>
+            <input name="search" value="@ViewBag.Search" class="form-control rounded-3" placeholder="Nhập tên sản phẩm hoặc SKU..." />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Danh mục</label>
+            <select name="categoryId" class="form-select rounded-3">
+                <option value="">Tất cả danh mục</option>
+                @foreach (var c in categories)
+                {
+                    <option value="@c.MaDanhMuc" selected="@(ViewBag.CategoryId != null && (int)ViewBag.CategoryId == c.MaDanhMuc)">@c.TenDanhMuc</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Trạng thái</label>
+            <select name="status" class="form-select rounded-3">
+                <option value="">Tất cả</option>
+                <option value="1" selected="@(ViewBag.Status != null && (byte)ViewBag.Status == 1)">Đang kinh doanh</option>
+                <option value="2" selected="@(ViewBag.Status != null && (byte)ViewBag.Status == 2)">Ngừng kinh doanh</option>
+                <option value="0" selected="@(ViewBag.Status != null && (byte)ViewBag.Status == 0)">Đang ẩn</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Tồn kho</label>
+            <select name="stockFilter" class="form-select rounded-3">
+                <option value="">Tất cả</option>
+                <option value="low" selected="@(ViewBag.StockFilter as string == "low")">Sắp hết (≤ 5)</option>
+                <option value="out" selected="@(ViewBag.StockFilter as string == "out")">Hết hàng</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="fn-btn-emerald flex-grow-1">Lọc</button>
+            <a asp-action="Products" class="btn btn-outline-secondary rounded-3">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<!-- Products Table -->
+<div class="fn-card p-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4">Sản phẩm</th>
+                    <th>SKU</th>
+                    <th>Danh mục</th>
+                    <th>Giá bán</th>
+                    <th>Giảm</th>
+                    <th>Tồn kho</th>
+                    <th>Trạng thái</th>
+                    <th class="pe-4 text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    var img = ProductImageHelper.GetMainImage(p, ViewBag.WebRootPath as string);
+                    int stock = p.TonKhos.Sum(t => t.SoLuongKhaDung);
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="@img" alt="@p.TenSanPham" class="rounded-3 border flex-shrink-0" style="width:46px;height:46px;object-fit:cover;" loading="lazy" decoding="async"
+                                     onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+                                <div>
+                                    <div class="fw-bold">@p.TenSanPham</div>
+                                    <div class="text-muted" style="font-size:11.5px;">@(p.ChatLieu ?? "") · @(p.MauSac ?? "")</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="text-muted fw-semibold">@p.MaSKU</td>
+                        <td>@p.DanhMuc?.TenDanhMuc</td>
+                        <td class="fw-bold">@p.GiaBanCuoi.ToString("N0")đ</td>
+                        <td>@(p.PhanTramGiam > 0 ? $"-{p.PhanTramGiam:0}%" : "—")</td>
+                        <td class="fw-semibold @(stock <= 5 ? "text-warning" : "")">@stock @(stock <= 5 ? "⚠" : "")</td>
+                        <td>
+                            @if (p.TrangThai == 1)
+                            { <span class="badge-pill badge-success">● Đang kinh doanh</span> }
+                            else
+                            { <span class="badge-pill badge-muted">● Ngừng / Ẩn</span> }
+                        </td>
+                        <td class="pe-4 text-end">
+                            <a asp-controller="Products" asp-action="Detail" asp-route-id="@p.MaSanPham" target="_blank" class="btn btn-sm btn-light" title="Xem"><i class="bi bi-eye"></i></a>
+                            <button type="button" class="btn btn-sm btn-light text-primary" title="Sửa"
+                                    onclick='openProductModal(@p.MaSanPham, @p.MaDanhMuc, @(p.MaNhaCungCap ?? 0), "@p.MaSKU", @Html.Raw(System.Text.Json.JsonSerializer.Serialize(p.TenSanPham)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(p.ChatLieu ?? "")), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(p.MauSac ?? "")), @p.GiaNhap, @p.GiaBan, @p.PhanTramGiam, @p.TrangThai, @stock, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(img)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(p.MoTa ?? "")))'>
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <form asp-action="ToggleProductStatus" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@p.MaSanPham" />
+                                <button type="submit" class="btn btn-sm btn-light text-danger" title="Ẩn / Hiện"><i class="bi bi-power"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add / Edit Product Modal -->
+<div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="SaveProduct" method="post" class="modal-content rounded-4">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="pm-title">Thêm sản phẩm mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body row g-3">
+                <input type="hidden" name="maSanPham" id="pm-id" />
+                <div class="col-md-4"><label class="form-label small fw-semibold">Mã SKU *</label><input name="maSKU" id="pm-sku" class="form-control" required /></div>
+                <div class="col-md-8"><label class="form-label small fw-semibold">Tên sản phẩm *</label><input name="tenSanPham" id="pm-name" class="form-control" required /></div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Danh mục *</label>
+                    <select name="maDanhMuc" id="pm-cat" class="form-select">
+                        @foreach (var c in categories) { <option value="@c.MaDanhMuc">@c.TenDanhMuc</option> }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Nhà cung cấp</label>
+                    <select name="maNhaCungCap" id="pm-sup" class="form-select">
+                        @foreach (var s in suppliers) { <option value="@s.MaNhaCungCap">@s.TenNhaCungCap</option> }
+                    </select>
+                </div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Giá nhập (đ)</label><input name="giaNhap" id="pm-cost" type="number" class="form-control" value="1000000" required /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Giá bán niêm yết (đ) *</label><input name="giaBan" id="pm-price" type="number" class="form-control" value="2000000" required /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Giảm giá (%)</label><input name="phanTramGiam" id="pm-disc" type="number" min="0" max="90" class="form-control" value="0" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Chất liệu</label><input name="chatLieu" id="pm-mat" class="form-control" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Màu sắc</label><input name="mauSac" id="pm-color" class="form-control" /></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold">Tồn kho</label><input name="soLuongTon" id="pm-stock" type="number" class="form-control" value="20" /></div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Trạng thái</label>
+                    <select name="trangThai" id="pm-status" class="form-select"><option value="1">Bán</option><option value="0">Ẩn</option><option value="2">Ngừng</option></select>
+                </div>
+                <div class="col-12"><label class="form-label small fw-semibold">Đường dẫn ảnh</label><input name="anhUrl" id="pm-img" class="form-control" placeholder="/images/products/SF-001.jpg" /></div>
+                <div class="col-12"><label class="form-label small fw-semibold">Mô tả</label><textarea name="moTa" id="pm-desc" rows="2" class="form-control"></textarea></div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="fn-btn-emerald">Lưu sản phẩm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function openProductModal(id, cat, sup, sku, name, mat, color, cost, price, disc, st, stock, img, desc) {
+    document.getElementById('pm-title').textContent = id ? 'Cập nhật sản phẩm' : 'Thêm sản phẩm mới';
+    document.getElementById('pm-id').value = id || '';
+    document.getElementById('pm-sku').value = sku || '';
+    document.getElementById('pm-name').value = name || '';
+    if (cat) document.getElementById('pm-cat').value = cat;
+    if (sup) document.getElementById('pm-sup').value = sup;
+    document.getElementById('pm-mat').value = mat || '';
+    document.getElementById('pm-color').value = color || '';
+    document.getElementById('pm-cost').value = cost ?? 1000000;
+    document.getElementById('pm-price').value = price ?? 2000000;
+    document.getElementById('pm-disc').value = disc ?? 0;
+    document.getElementById('pm-status').value = st ?? 1;
+    document.getElementById('pm-stock').value = stock ?? 20;
+    document.getElementById('pm-img').value = img || '/images/products/placeholder.svg';
+    document.getElementById('pm-desc').value = desc || '';
+    new bootstrap.Modal(document.getElementById('productModal')).show();
+}
+</script>
+}
