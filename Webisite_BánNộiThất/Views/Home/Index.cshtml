@@ -113,6 +113,84 @@
     </div>
 </section>
 
+<!-- Smart ML Recommendations Section -->
+@{
+    bool isCustomer = User.Identity?.IsAuthenticated == true && User.IsInRole("KhachHang");
+    string initialHomeEndpoint = isCustomer
+        ? "/api/recommendations/for-you?limit=4&includePopularFallback=true"
+        : "/api/recommendations/popular?limit=4";
+}
+<section class="fn-section pt-2 pb-4"
+         id="home-rec-section"
+         data-rec-widget="home"
+         data-rec-endpoint="@initialHomeEndpoint"
+         data-rec-foryou-endpoint="/api/recommendations/for-you?limit=4&includePopularFallback=true"
+         data-rec-popular-endpoint="/api/recommendations/popular?limit=4"
+         data-rec-is-customer="@(isCustomer ? "true" : "false")"
+         data-rec-col-class="col-6 col-md-4 col-lg-3"
+         data-rec-limit="4"
+         data-rec-show-match="false">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                <h2 class="fn-section-title" style="font-size:32px;" data-rec-heading>Sản phẩm dành cho bạn</h2>
+                <span class="fn-rec-badge" data-rec-strategy-badge hidden></span>
+            </div>
+            <p class="text-muted small mb-0" data-rec-subtitle>
+                @if (isCustomer)
+                {
+                    <span>Đang phân tích lịch sử mua hàng &amp; đánh giá của bạn...</span>
+                }
+                else
+                {
+                    <span>Gợi ý nổi bật dựa trên lượt mua &amp; đánh giá thực tế · <a asp-controller="Account" asp-action="Login" class="fw-semibold text-decoration-underline" style="color:var(--f-emerald-800)">Đăng nhập</a> để cá nhân hóa.</span>
+                }
+            </p>
+            <div class="d-flex flex-wrap gap-1 mt-2" data-rec-prefs hidden></div>
+        </div>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            @if (isCustomer)
+            {
+                <div class="fn-media-tabs" role="tablist" aria-label="Chế độ gợi ý sản phẩm">
+                    <button type="button" class="fn-media-tab active" data-rec-tab="foryou" role="tab" aria-selected="true">
+                        <i class="bi bi-stars"></i>Dành cho bạn
+                    </button>
+                    <button type="button" class="fn-media-tab" data-rec-tab="popular" role="tab" aria-selected="false">
+                        <i class="bi bi-fire"></i>Phổ biến
+                    </button>
+                </div>
+            }
+            <a asp-controller="Products" asp-action="Index" class="fw-semibold ms-1" style="color:var(--f-emerald-800)">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+        </div>
+    </div>
+
+    <div class="row g-3 g-md-4" data-rec-grid aria-live="polite" aria-busy="true">
+        @for (int s = 0; s < 4; s++)
+        {
+            <div class="col-6 col-md-4 col-lg-3">
+                <div class="fn-product-card fn-rec-skeleton" aria-hidden="true">
+                    <div class="fn-rec-skel-thumb"></div>
+                    <div class="p-3 d-flex flex-column gap-2">
+                        <div class="fn-rec-skel-line" style="width:45%;height:11px;"></div>
+                        <div class="fn-rec-skel-line" style="width:85%;height:16px;"></div>
+                        <div class="fn-rec-skel-line" style="width:68%;height:12px;"></div>
+                        <div class="fn-rec-skel-line mt-2" style="width:55%;height:18px;"></div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="fn-card text-center py-4 mt-2" data-rec-empty hidden>
+        <i class="bi bi-box-seam fs-2 text-muted d-block mb-2 opacity-75"></i>
+        <div class="fw-semibold text-dark mb-1" data-rec-empty-title>Chưa có sản phẩm gợi ý phù hợp</div>
+        <p class="small text-muted mb-3" data-rec-empty-text></p>
+        <div class="d-flex justify-content-center flex-wrap gap-2" data-rec-empty-actions>
+            <a asp-controller="Products" asp-action="Index" class="fn-btn-emerald btn-sm">Khám phá sản phẩm</a>
+        </div>
+    </div>
+</section>
+
 <!-- Featured Furniture Products Grid -->
 <section class="fn-section pt-2">
     <div class="d-flex justify-content-between align-items-center mb-4">

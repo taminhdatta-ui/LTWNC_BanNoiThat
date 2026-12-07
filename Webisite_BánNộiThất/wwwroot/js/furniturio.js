@@ -2,6 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshCartBadge();
     initProductGallery();
     initProduct3DViewer();
+    initRecommendationWidgets();
 
     // Password eye toggle
     document.querySelectorAll('[data-toggle-password]').forEach(btn => {
@@ -413,5 +414,331 @@ function initProduct3DViewer() {
         viewer.cameraOrbit = DEFAULT_ORBIT;
         viewer.fieldOfView = 'auto';
         if (typeof viewer.jumpCameraToGoal === 'function') viewer.jumpCameraToGoal();
+    });
+}
+
+function escapeHtmlRec(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sanitizeImgUrlRec(url) {
+    const fallback = '/images/products/placeholder.svg';
+    if (!url || typeof url !== 'string') return fallback;
+    const trimmed = url.trim();
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return fallback;
+}
+
+function formatVndRec(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return '0đ';
+    return `${Math.round(num).toLocaleString('en-US')}đ`;
+}
+
+function renderStarsHtmlRec(avg) {
+    const score = Number.isFinite(Number(avg)) ? Number(avg) : 0;
+    let html = `<span class="d-inline-flex align-items-center gap-1 fn-rec-stars" style="color:#d7b72c;" aria-label="${score.toFixed(1)} trên 5 sao">`;
+    for (let i = 1; i <= 5; i++) {
+        if (score >= i - 0.25) html += '<i class="bi bi-star-fill"></i>';
+        else if (score >= i - 0.75) html += '<i class="bi bi-star-half"></i>';
+        else html += '<i class="bi bi-star text-secondary opacity-25"></i>';
+    }
+    html += '</span>';
+    return html;
+}
+
+function renderSkeletonCardsRec(count, colClass) {
+    let html = '';
+    for (let i = 0; i < count; i++) {
+        html += `
+        <div class="${colClass}">
+            <div class="fn-product-card fn-rec-skeleton" aria-hidden="true">
+                <div class="fn-rec-skel-thumb"></div>
+                <div class="p-3 d-flex flex-column gap-2">
+                    <div class="fn-rec-skel-line" style="width:45%;height:11px;"></div>
+                    <div class="fn-rec-skel-line" style="width:85%;height:16px;"></div>
+                    <div class="fn-rec-skel-line" style="width:65%;height:12px;"></div>
+                    <div class="fn-rec-skel-line mt-2" style="width:55%;height:18px;"></div>
+                </div>
+            </div>
+        </div>`;
+    }
+    return html;
+}
+
+function renderProductCardRec(item, colClass, showMatchBadge) {
+    const id = parseInt(item.maSanPham, 10) || 0;
+    const detailUrl = `/Products/Detail/${id}`;
+    const imgUrl = escapeHtmlRec(sanitizeImgUrlRec(item.anhChinh));
+    const name = escapeHtmlRec(item.tenSanPham);
+    const cat = escapeHtmlRec(item.tenDanhMuc || 'Nội thất');
+    const mat = escapeHtmlRec(item.chatLieu || 'Gỗ tự nhiên');
+    const dim = item.kichThuoc ? ` · ${escapeHtmlRec(item.kichThuoc)}` : '';
+    const discount = Number(item.phanTramGiam || 0);
+    const finalPrice = formatVndRec(item.giaBanCuoi);
+    const origPrice = formatVndRec(item.giaBan);
+    const avgStar = Number(item.saoTrungBinh || 0);
+    const reviewCount = parseInt(item.soDanhGia, 10) || 0;
+    const stock = parseInt(item.tongKhaDung, 10) || 0;
+    const matchPct = parseInt(item.doTuongDongPhanTram, 10) || 0;
+    const reason = item.lyDoGoiY ? escapeHtmlRec(item.lyDoGoiY) : '';
+
+    const saleTag = discount > 0
+        ? `<span class="fn-sale-tag">-${Math.round(discount)}%</span>`
+        : '';
+    const matchTag = showMatchBadge && matchPct > 0
+        ? `<span class="fn-rec-match-tag" title="Độ tương đồng theo mô hình Content-Based ML">${matchPct}% phù hợp</span>`
+        : '';
+    const strikePrice = discount > 0
+        ? `<span class="small text-muted text-decoration-line-through">${origPrice}</span>`
+        : '';
+    const reasonHtml = reason
+        ? `<div class="fn-rec-reason" title="${reason}"><i class="bi bi-stars me-1"></i>${reason}</div>`
+        : '';
+    const ratingText = reviewCount > 0 ? `${avgStar.toFixed(1)} (${reviewCount})` : '(0)';
+    const disabledAttr = stock <= 0 ? 'disabled' : '';
+    const cartTitle = stock > 0 ? 'Thêm vào giỏ' : 'Tạm hết hàng';
+
+    return `
+    <div class="${colClass}">
+        <div class="fn-product-card">
+            <a href="${detailUrl}" class="fn-product-thumb">
+                <img src="${imgUrl}" alt="${name}" loading="lazy" decoding="async"
+                     onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+                ${saleTag}
+                ${matchTag}
+            </a>
+            <div class="p-3 d-flex flex-column flex-grow-1">
+                <div class="small text-muted mb-1 text-truncate">${cat}</div>
+                <a href="${detailUrl}" class="fw-bold fs-6 mb-1 text-dark fn-rec-title">${name}</a>
+                <div class="small text-muted text-truncate mb-2">${mat}${dim}</div>
+                ${reasonHtml}
+                <div class="mt-auto">
+                    <div class="d-flex align-items-baseline flex-wrap gap-2 mb-2">
+                        <span class="fw-bold fs-5 fn-rec-price" style="color:var(--f-emerald-800)">${finalPrice}</span>
+                        ${strikePrice}
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center gap-1">
+                        <span class="small d-inline-flex align-items-center gap-1 text-nowrap">
+                            ${renderStarsHtmlRec(avgStar)}
+                            <span class="text-muted" style="font-size:12px;">${ratingText}</span>
+                        </span>
+                        <button type="button" onclick="addToCartAjax(${id})"
+                                class="btn btn-sm fn-btn-emerald rounded-3 px-2 py-1"
+                                title="${cartTitle}" ${disabledAttr}>
+                            <i class="bi bi-cart-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>`;
+}
+
+function getStrategyBadgeMetaRec(strategy) {
+    switch (strategy) {
+        case 'Hybrid':
+            return { icon: 'bi-cpu', text: 'Hybrid ML' };
+        case 'ContentBased':
+            return { icon: 'bi-diagram-3', text: 'Content-Based ML' };
+        case 'PopularityFallback':
+            return { icon: 'bi-fire', text: 'Phổ biến · Khách mới' };
+        case 'Popularity':
+            return { icon: 'bi-fire', text: 'Phổ biến nhất' };
+        default:
+            return null;
+    }
+}
+
+function initRecommendationWidgets() {
+    const widgets = document.querySelectorAll('[data-rec-widget]');
+    if (!widgets.length) return;
+
+    widgets.forEach(section => {
+        const mode = section.dataset.recWidget;
+        const colClass = section.dataset.recColClass || 'col-6 col-md-4 col-lg-3';
+        const limit = parseInt(section.dataset.recLimit || '4', 10) || 4;
+        const showMatch = section.dataset.recShowMatch === 'true';
+        const isCustomer = section.dataset.recIsCustomer === 'true';
+
+        const gridEl = section.querySelector('[data-rec-grid]');
+        const emptyEl = section.querySelector('[data-rec-empty]');
+        const emptyTitleEl = section.querySelector('[data-rec-empty-title]');
+        const emptyTextEl = section.querySelector('[data-rec-empty-text]');
+        const badgeEl = section.querySelector('[data-rec-strategy-badge]');
+        const subtitleEl = section.querySelector('[data-rec-subtitle]');
+        const headingEl = section.querySelector('[data-rec-heading]');
+        const prefsEl = section.querySelector('[data-rec-prefs]');
+        const tabs = Array.from(section.querySelectorAll('[data-rec-tab]'));
+        const loadPopBtn = section.querySelector('[data-rec-load-popular]');
+
+        if (!gridEl) return;
+
+        let activeEndpoint = section.dataset.recEndpoint;
+
+        async function loadRecommendations(url, options = {}) {
+            if (!url) return;
+            activeEndpoint = url;
+            const isPopularTab = options.isPopularTab === true;
+
+            gridEl.hidden = false;
+            gridEl.setAttribute('aria-busy', 'true');
+            gridEl.innerHTML = renderSkeletonCardsRec(limit, colClass);
+            if (emptyEl) emptyEl.hidden = true;
+
+            try {
+                const res = await fetch(url, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                });
+
+                // Nếu phiên hết hạn ở Trang chủ thì tự hạ cấp sang sản phẩm phổ biến công khai
+                if ((res.status === 401 || res.status === 403) && mode === 'home' && section.dataset.recPopularEndpoint && !options.isFallbackRetry) {
+                    return loadRecommendations(section.dataset.recPopularEndpoint, { isFallbackRetry: true, isPopularTab: true });
+                }
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const payload = await res.json();
+                const data = payload?.data;
+                if (!payload?.success || !data) {
+                    throw new Error(payload?.message || 'Dữ liệu gợi ý không hợp lệ.');
+                }
+
+                // Cập nhật badge thuật toán
+                if (badgeEl) {
+                    const meta = getStrategyBadgeMetaRec(data.strategy);
+                    if (meta) {
+                        badgeEl.innerHTML = `<i class="bi ${meta.icon}"></i>${escapeHtmlRec(meta.text)}`;
+                        badgeEl.hidden = false;
+                    } else {
+                        badgeEl.hidden = true;
+                    }
+                }
+
+                // Cập nhật mô tả & danh mục ưa thích (chỉ dùng số liệu ẩn danh, không PII)
+                if (prefsEl) {
+                    const cats = Array.isArray(data.preferredCategories) ? data.preferredCategories : [];
+                    if (cats.length > 0 && data.isPersonalized && !isPopularTab) {
+                        const pills = cats.map(c => `<span class="fn-rec-pref-pill">${escapeHtmlRec(c)}</span>`).join('');
+                        prefsEl.innerHTML = `<span class="small text-muted me-1 align-self-center">Quan tâm:</span>${pills}`;
+                        prefsEl.hidden = false;
+                    } else {
+                        prefsEl.innerHTML = '';
+                        prefsEl.hidden = true;
+                    }
+                }
+
+                if (subtitleEl) {
+                    const summary = data.userInteractionSummary;
+                    if (mode === 'home') {
+                        if (isPopularTab && isCustomer) {
+                            if (headingEl) headingEl.textContent = 'Sản phẩm phổ biến nhất';
+                            subtitleEl.textContent = 'Xếp hạng theo số lượt mua thực tế, số đánh giá và điểm sao trung bình Bayesian.';
+                        } else if (data.isPersonalized && summary) {
+                            if (headingEl) headingEl.textContent = 'Sản phẩm dành cho bạn';
+                            subtitleEl.textContent = `Cá nhân hóa từ ${summary.validOrderCount} đơn hàng và ${summary.reviewCount} lượt đánh giá của bạn.`;
+                        } else if (isCustomer) {
+                            if (headingEl) headingEl.textContent = 'Sản phẩm dành cho bạn';
+                            subtitleEl.textContent = data.notice || 'Bạn chưa có lịch sử mua hàng hoặc đánh giá. Đang hiển thị các sản phẩm phổ biến nhất.';
+                        } else {
+                            if (headingEl) headingEl.textContent = 'Sản phẩm dành cho bạn';
+                            subtitleEl.innerHTML = 'Gợi ý phổ biến theo lượt mua &amp; đánh giá thực tế · <a href="/Account/Login" class="fw-semibold text-decoration-underline" style="color:var(--f-emerald-800)">Đăng nhập</a> để cá nhân hóa.';
+                        }
+                    } else if (mode === 'profile') {
+                        if (isPopularTab) {
+                            if (headingEl) headingEl.textContent = 'Sản phẩm phổ biến gợi ý';
+                            subtitleEl.textContent = 'Xếp hạng theo lượt mua và đánh giá thực tế từ khách hàng Furniturio.';
+                        } else if (data.isPersonalized && summary) {
+                            if (headingEl) headingEl.textContent = 'Gợi ý dựa trên lịch sử mua hàng';
+                            subtitleEl.textContent = `Phân tích từ ${summary.validOrderCount} đơn hàng (${summary.purchasedProductCount} sản phẩm) và ${summary.reviewCount} đánh giá của bạn.`;
+                        } else {
+                            subtitleEl.textContent = 'Hãy mua sắm hoặc đánh giá sản phẩm để hệ thống ML học sở thích của bạn.';
+                        }
+                    }
+                }
+
+                const items = Array.isArray(data.items) ? data.items : [];
+                if (items.length === 0) {
+                    gridEl.innerHTML = '';
+                    gridEl.hidden = true;
+                    gridEl.setAttribute('aria-busy', 'false');
+                    if (emptyEl) {
+                        if (emptyTitleEl) {
+                            emptyTitleEl.textContent = mode === 'similar'
+                                ? 'Không tìm thấy sản phẩm tương tự'
+                                : (data.isPersonalized ? 'Bạn đã trải nghiệm toàn bộ danh mục' : 'Chưa có sản phẩm gợi ý phù hợp');
+                        }
+                        if (emptyTextEl) {
+                            emptyTextEl.textContent = data.notice || payload.message || 'Hiện chưa có sản phẩm phù hợp để hiển thị.';
+                        }
+                        if (loadPopBtn) {
+                            loadPopBtn.hidden = isPopularTab || data.isPersonalized;
+                        }
+                        emptyEl.hidden = false;
+                    }
+                    return;
+                }
+
+                gridEl.innerHTML = items.map(item => renderProductCardRec(item, colClass, showMatch && !isPopularTab)).join('');
+                gridEl.setAttribute('aria-busy', 'false');
+                if (emptyEl) emptyEl.hidden = true;
+            } catch {
+                gridEl.innerHTML = '';
+                gridEl.hidden = true;
+                gridEl.setAttribute('aria-busy', 'false');
+                if (badgeEl) badgeEl.hidden = true;
+                if (emptyEl) {
+                    if (emptyTitleEl) emptyTitleEl.textContent = 'Tạm thời chưa thể tải gợi ý';
+                    if (emptyTextEl) emptyTextEl.textContent = 'Hệ thống gợi ý đang tạm gián đoạn. Các chức năng mua sắm khác vẫn hoạt động bình thường.';
+                    const actions = emptyEl.querySelector('[data-rec-empty-actions]');
+                    if (actions && !actions.querySelector('[data-rec-retry]')) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'btn btn-sm btn-outline-secondary rounded-3';
+                        btn.setAttribute('data-rec-retry', '1');
+                        btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Thử lại';
+                        btn.addEventListener('click', () => loadRecommendations(activeEndpoint, options));
+                        actions.prepend(btn);
+                    }
+                    emptyEl.hidden = false;
+                }
+            }
+        }
+
+        // Gắn sự kiện chuyển tab trên Trang chủ (Dành cho bạn / Phổ biến)
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const target = tab.dataset.recTab;
+                tabs.forEach(t => {
+                    const active = t === tab;
+                    t.classList.toggle('active', active);
+                    t.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                if (target === 'popular') {
+                    loadRecommendations(section.dataset.recPopularEndpoint, { isPopularTab: true });
+                } else {
+                    loadRecommendations(section.dataset.recForyouEndpoint, { isPopularTab: false });
+                }
+            });
+        });
+
+        // Nút xem sản phẩm phổ biến khi khách hàng mới chưa có lịch sử trên Trang cá nhân
+        loadPopBtn?.addEventListener('click', () => {
+            if (section.dataset.recPopularEndpoint) {
+                loadRecommendations(section.dataset.recPopularEndpoint, { isPopularTab: true });
+            }
+        });
+
+        loadRecommendations(activeEndpoint, { isPopularTab: mode === 'home' && !isCustomer });
     });
 }

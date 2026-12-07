@@ -19,6 +19,7 @@
 *.log
 *.db-shm
 *.db-wal
+App_Data/*.zip
 
 # OS files
 .DS_Store

@@ -137,6 +137,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<OrderWorkflowService>();
+builder.Services.AddSingleton<IRecommendationService, RecommendationService>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -149,7 +150,7 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "Furniturio RESTful API",
         Version = "v1",
-        Description = "Hệ thống RESTful API cho cửa hàng nội thất Furniturio (Sản phẩm, Danh mục, Đánh giá, Người dùng, Giỏ hàng, Đơn hàng, Quản trị)."
+        Description = "Hệ thống RESTful API cho cửa hàng nội thất Furniturio (Sản phẩm, Danh mục, Đánh giá, Người dùng, Giỏ hàng, Đơn hàng, Gợi ý Machine Learning, Quản trị)."
     });
 
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -176,6 +177,7 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 await DbInitializerService.EnsureSeededAsync(app.Services);
+await app.Services.GetRequiredService<IRecommendationService>().EnsureTrainedAsync();
 
 if (app.Environment.IsDevelopment())
 {

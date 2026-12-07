@@ -184,6 +184,63 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Personalized ML Recommendations based on purchase & review history -->
+                <section class="mt-4 pt-2"
+                         id="profile-rec-section"
+                         data-rec-widget="profile"
+                         data-rec-endpoint="/api/recommendations/for-you?limit=4&includePopularFallback=false"
+                         data-rec-popular-endpoint="/api/recommendations/popular?limit=4"
+                         data-rec-col-class="col-6 col-md-6 col-xl-3"
+                         data-rec-limit="4"
+                         data-rec-show-match="false">
+                    <div class="fn-card">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                            <div>
+                                <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                    <h6 class="fw-bold mb-0">
+                                        <i class="bi bi-stars me-2" style="color:#006436;"></i>
+                                        <span data-rec-heading>Gợi ý dựa trên lịch sử mua hàng</span>
+                                    </h6>
+                                    <span class="fn-rec-badge" data-rec-strategy-badge hidden></span>
+                                </div>
+                                <div class="small text-muted" data-rec-subtitle>Đang phân tích lịch sử mua hàng và đánh giá của bạn...</div>
+                                <div class="d-flex flex-wrap gap-1 mt-2" data-rec-prefs hidden></div>
+                            </div>
+                            <a asp-controller="Products" asp-action="Index" class="small fw-semibold text-nowrap" style="color:#006436;">
+                                Xem thêm <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </div>
+
+                        <div class="row g-3" data-rec-grid aria-live="polite" aria-busy="true">
+                            @for (int s = 0; s < 4; s++)
+                            {
+                                <div class="col-6 col-md-6 col-xl-3">
+                                    <div class="fn-product-card fn-rec-skeleton" aria-hidden="true">
+                                        <div class="fn-rec-skel-thumb"></div>
+                                        <div class="p-3 d-flex flex-column gap-2">
+                                            <div class="fn-rec-skel-line" style="width:45%;height:11px;"></div>
+                                            <div class="fn-rec-skel-line" style="width:85%;height:15px;"></div>
+                                            <div class="fn-rec-skel-line mt-2" style="width:55%;height:16px;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="text-center py-4 px-2" data-rec-empty hidden>
+                            <i class="bi bi-bag-heart fs-2 text-muted d-block mb-2 opacity-75"></i>
+                            <div class="fw-semibold text-dark mb-1" data-rec-empty-title>Chưa đủ dữ liệu gợi ý cá nhân hóa</div>
+                            <p class="small text-muted mb-3" data-rec-empty-text>Bạn chưa có lịch sử mua hàng hoặc đánh giá sản phẩm.</p>
+                            <div class="d-flex justify-content-center flex-wrap gap-2" data-rec-empty-actions>
+                                <button type="button" class="btn btn-sm btn-outline-success rounded-3" data-rec-load-popular>
+                                    <i class="bi bi-fire me-1"></i>Xem sản phẩm phổ biến
+                                </button>
+                                <a asp-controller="Products" asp-action="Index" class="fn-btn-emerald btn-sm">Khám phá sản phẩm</a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             }
         </div>
     </div>

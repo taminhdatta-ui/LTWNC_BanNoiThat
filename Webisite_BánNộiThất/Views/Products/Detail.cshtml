@@ -325,31 +325,64 @@
         }
     </section>
 
-    <!-- Related Products matching Figma 8:5 -->
-    <section class="mt-5 pt-4">
-        <h2 class="text-center fw-semibold mb-5" style="color:#17533f;font-size:38px;">Có thể bạn cũng thích</h2>
-        <div class="row g-4">
-            @foreach (var rel in Model.RelatedProducts.Take(4))
+    <!-- Similar Products powered by ML Content-Based Filtering -->
+    <section class="mt-5 pt-4"
+             id="detail-similar-section"
+             data-rec-widget="similar"
+             data-rec-endpoint="/api/recommendations/similar/@p.MaSanPham?limit=4"
+             data-rec-col-class="col-6 col-md-3"
+             data-rec-limit="4"
+             data-rec-show-match="true">
+        <div class="text-center mb-4">
+            <h2 class="fw-semibold mb-2" style="color:#17533f;font-size:clamp(26px,3.2vw,38px);">Sản phẩm tương tự</h2>
+            <p class="text-muted small mb-2" data-rec-subtitle>Gợi ý dựa trên danh mục, mô tả, chất liệu, màu sắc, giá bán và kích thước</p>
+            <span class="fn-rec-badge" data-rec-strategy-badge hidden></span>
+        </div>
+
+        <div class="row g-3 g-md-4" data-rec-grid aria-live="polite" aria-busy="true">
+            @for (int s = 0; s < 4; s++)
             {
                 <div class="col-6 col-md-3">
-                    <div class="fn-product-card">
-                        <a asp-action="Detail" asp-route-id="@rel.MaSanPham" class="fn-product-thumb">
-                            <img src="@rel.AnhChinh" alt="@rel.TenSanPham" loading="lazy" decoding="async"
-                                 onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
-                        </a>
-                        <div class="p-3">
-                            <a asp-action="Detail" asp-route-id="@rel.MaSanPham" class="fw-bold text-dark d-block mb-1">@rel.TenSanPham</a>
-                            <div class="small text-muted mb-2">@(rel.ChatLieu ?? rel.TenDanhMuc)</div>
-                            <div class="fw-bold mb-1" style="color:#242424;">@rel.GiaBanCuoi.ToString("N0") VNĐ</div>
-                            <div class="small d-flex align-items-center gap-1">
-                                <partial name="_StarRating" model="@rel.SaoTrungBinh" />
-                                <span class="text-muted">@(rel.SoDanhGia > 0 ? $"{rel.SaoTrungBinh:0.0} ({rel.SoDanhGia})" : "(0)")</span>
-                            </div>
+                    <div class="fn-product-card fn-rec-skeleton" aria-hidden="true">
+                        <div class="fn-rec-skel-thumb"></div>
+                        <div class="p-3 d-flex flex-column gap-2">
+                            <div class="fn-rec-skel-line" style="width:45%;height:11px;"></div>
+                            <div class="fn-rec-skel-line" style="width:85%;height:16px;"></div>
+                            <div class="fn-rec-skel-line" style="width:65%;height:12px;"></div>
+                            <div class="fn-rec-skel-line mt-2" style="width:55%;height:18px;"></div>
                         </div>
                     </div>
                 </div>
             }
         </div>
+
+        <div class="fn-card text-center py-4 mt-2" data-rec-empty hidden>
+            <i class="bi bi-layers fs-2 text-muted d-block mb-2 opacity-75"></i>
+            <div class="fw-semibold text-dark mb-1" data-rec-empty-title>Không tìm thấy sản phẩm tương tự</div>
+            <p class="small text-muted mb-3" data-rec-empty-text>Hiện chưa có sản phẩm nào khác đạt ngưỡng tương đồng phù hợp với mẫu này.</p>
+            <div class="d-flex justify-content-center flex-wrap gap-2" data-rec-empty-actions>
+                <a asp-action="Index" class="fn-btn-emerald btn-sm">Xem toàn bộ danh mục</a>
+            </div>
+        </div>
+
+        <noscript>
+            @if (Model.RelatedProducts.Count == 0)
+            {
+                <div class="fn-card text-center py-4 text-muted">Hiện chưa tìm thấy sản phẩm tương tự phù hợp.</div>
+            }
+            else
+            {
+                <div class="row g-4">
+                    @foreach (var rel in Model.RelatedProducts.Take(4))
+                    {
+                        <div class="col-6 col-md-3">
+                            <partial name="_ProductCard" model="rel" />
+                        </div>
+                    }
+                </div>
+            }
+        </noscript>
+
         <div class="text-center mt-4">
             <a asp-action="Index" class="btn text-white fw-semibold px-5 py-2" style="background:#26775f;border-radius:4px;">XEM THÊM</a>
         </div>

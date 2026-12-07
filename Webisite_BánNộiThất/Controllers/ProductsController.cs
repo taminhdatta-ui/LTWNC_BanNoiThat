@@ -13,12 +13,14 @@ public class ProductsController : Controller
 {
     private readonly FurniturioDbContext _db;
     private readonly IWebHostEnvironment _env;
+    private readonly IRecommendationService _recommendations;
     private const string WishlistSessionKey = "FURNITURIO_WISHLIST";
 
-    public ProductsController(FurniturioDbContext db, IWebHostEnvironment env)
+    public ProductsController(FurniturioDbContext db, IWebHostEnvironment env, IRecommendationService recommendations)
     {
         _db = db;
         _env = env;
+        _recommendations = recommendations;
     }
 
     public async Task<IActionResult> Index(string? search, string? category, string? sort, decimal? minPrice, decimal? maxPrice, bool sale = false)
@@ -89,16 +91,10 @@ public class ProductsController : Controller
         var gallery = ProductImageHelper.GetGalleryImages(product, _env.WebRootPath);
         var model3DUrl = ProductImageHelper.GetModel3DUrl(product, _env.WebRootPath);
 
-        var related = await _db.SanPhams
-            .Include(p => p.DanhMuc)
-            .Include(p => p.HinhAnhs)
-            .Include(p => p.DanhGias)
-            .Include(p => p.TonKhos)
-            .Where(p => p.TrangThai == 1 && p.MaSanPham != id)
-            .OrderByDescending(p => p.MaDanhMuc == product.MaDanhMuc)
-            .ThenByDescending(p => p.NgayTao)
-            .Take(8)
-            .ToListAsync();
+        var similarResult = await _recommendations.GetSimilarProductsAsync(id, limit: 4);
+        var relatedCards = similarResult?.Items
+            .Select(_recommendations.MapToProductCard)
+            .ToList() ?? new List<ProductCardVm>();
 
         var userId = AuthService.GetCurrentUserId(User);
         bool canReview = false;
@@ -130,7 +126,7 @@ public class ProductsController : Controller
             SoDanhGia = visibleReviews.Count,
             SaoTrungBinh = visibleReviews.Count > 0 ? Math.Round(visibleReviews.Average(r => (double)r.SoSao), 1) : 0.0,
             StarDistribution = starDistribution,
-            RelatedProducts = related.Select(p => MapCard(p, _env.WebRootPath)).ToList(),
+            RelatedProducts = relatedCards,
             IsWishlisted = wishlist.Contains(id),
             CanReview = canReview,
             HasReviewed = alreadyReviewed

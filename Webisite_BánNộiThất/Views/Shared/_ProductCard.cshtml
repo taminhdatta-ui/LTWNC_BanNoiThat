@@ -1,0 +1,35 @@
+@model ProductCardVm
+<div class="fn-product-card">
+    <a asp-controller="Products" asp-action="Detail" asp-route-id="@Model.MaSanPham" class="fn-product-thumb">
+        <img src="@Model.AnhChinh" alt="@Model.TenSanPham" loading="lazy" decoding="async"
+             onerror="this.onerror=null;this.src='/images/products/placeholder.svg';" />
+        @if (Model.PhanTramGiam > 0)
+        {
+            <span class="fn-sale-tag">-@Model.PhanTramGiam.ToString("0")%</span>
+        }
+    </a>
+    <div class="p-3 d-flex flex-column flex-grow-1">
+        <div class="small text-muted mb-1 text-truncate">@Model.TenDanhMuc</div>
+        <a asp-controller="Products" asp-action="Detail" asp-route-id="@Model.MaSanPham" class="fw-bold fs-6 mb-1 text-dark fn-rec-title">@Model.TenSanPham</a>
+        <div class="small text-muted text-truncate mb-2">@(Model.ChatLieu ?? "Gỗ tự nhiên") @(Model.KichThuoc != null ? $"· {Model.KichThuoc}" : "")</div>
+        <div class="mt-auto">
+            <div class="d-flex align-items-baseline flex-wrap gap-2 mb-2">
+                <span class="fw-bold fs-5 fn-rec-price" style="color:var(--f-emerald-800)">@Model.GiaBanCuoi.ToString("N0")đ</span>
+                @if (Model.PhanTramGiam > 0)
+                {
+                    <span class="small text-muted text-decoration-line-through">@Model.GiaBan.ToString("N0")đ</span>
+                }
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-1">
+                <span class="small d-inline-flex align-items-center gap-1 text-nowrap">
+                    <partial name="_StarRating" model="@Model.SaoTrungBinh" />
+                    <span class="text-muted">@(Model.SoDanhGia > 0 ? $"{Model.SaoTrungBinh:0.0} ({Model.SoDanhGia})" : "(0)")</span>
+                </span>
+                <button type="button" onclick="addToCartAjax(@Model.MaSanPham)" class="btn btn-sm fn-btn-emerald rounded-3 px-2 py-1"
+                        title="@(Model.TongKhaDung > 0 ? "Thêm vào giỏ" : "Tạm hết hàng")" @(Model.TongKhaDung <= 0 ? "disabled" : "")>
+                    <i class="bi bi-cart-plus"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
