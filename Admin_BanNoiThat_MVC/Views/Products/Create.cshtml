@@ -1,0 +1,128 @@
+﻿@model Admin_BanNoiThat_MVC.ViewModels.Products.ProductViewModel
+
+@{
+    ViewData["Title"] = "Thêm sản phẩm";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <h2 class="fw-bold">Thêm sản phẩm</h2>
+    <p class="text-muted">Tạo sản phẩm nội thất mới cho hệ thống.</p>
+
+    <div class="card shadow-sm border-0 p-4">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="TenSanPham" class="form-label"></label>
+                    <input asp-for="TenSanPham" class="form-control" placeholder="Nhập tên sản phẩm..." />
+                    <span asp-validation-for="TenSanPham" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="MaSku" class="form-label"></label>
+                    <input asp-for="MaSku" class="form-control" placeholder="Ví dụ: SF-001" />
+                    <span asp-validation-for="MaSku" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="DuongDan" class="form-label"></label>
+                    <input asp-for="DuongDan" class="form-control" placeholder="Để trống để tự tạo từ tên sản phẩm" />
+                    <span asp-validation-for="DuongDan" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="MaDanhMuc" class="form-label"></label>
+                    <select asp-for="MaDanhMuc" asp-items="Model.DanhSachDanhMuc" class="form-select">
+                        <option value="">-- Chọn danh mục --</option>
+                    </select>
+                    <span asp-validation-for="MaDanhMuc" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="MaNhaCungCap" class="form-label"></label>
+                    <select asp-for="MaNhaCungCap" asp-items="Model.DanhSachNhaCungCap" class="form-select"></select>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="ChatLieu" class="form-label"></label>
+                    <input asp-for="ChatLieu" class="form-control" />
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="MauSac" class="form-label"></label>
+                    <input asp-for="MauSac" class="form-control" />
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="BaoHanhThang" class="form-label"></label>
+                    <input asp-for="BaoHanhThang" type="number" min="0" class="form-control" />
+                    <span asp-validation-for="BaoHanhThang" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="ChieuDaiCm" class="form-label"></label>
+                    <input asp-for="ChieuDaiCm" type="number" step="0.01" min="0" class="form-control" />
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="ChieuRongCm" class="form-label"></label>
+                    <input asp-for="ChieuRongCm" type="number" step="0.01" min="0" class="form-control" />
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="ChieuCaoCm" class="form-label"></label>
+                    <input asp-for="ChieuCaoCm" type="number" step="0.01" min="0" class="form-control" />
+                </div>
+
+                <div class="col-md-3">
+                    <label asp-for="CanNangKg" class="form-label"></label>
+                    <input asp-for="CanNangKg" type="number" step="0.01" min="0" class="form-control" />
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="GiaNhap" class="form-label"></label>
+                    <input asp-for="GiaNhap" type="number" step="0.01" min="0.01" class="form-control" />
+                    <span asp-validation-for="GiaNhap" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="GiaBan" class="form-label"></label>
+                    <input asp-for="GiaBan" type="number" step="0.01" min="0.01" class="form-control" />
+                    <span asp-validation-for="GiaBan" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="PhanTramGiam" class="form-label"></label>
+                    <input asp-for="PhanTramGiam" type="number" step="0.01" min="0" max="100" class="form-control" />
+                    <span asp-validation-for="PhanTramGiam" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="TrangThai" class="form-label"></label>
+                    <select asp-for="TrangThai" class="form-select">
+                        <option value="1">Đang kinh doanh</option>
+                        <option value="0">Ngừng kinh doanh</option>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="MoTa" class="form-label"></label>
+                    <textarea asp-for="MoTa" rows="4" class="form-control" placeholder="Nhập mô tả sản phẩm..."></textarea>
+                </div>
+            </div>
+
+            <hr class="my-4" />
+
+            <div class="d-flex justify-content-end gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+                <button type="submit" class="btn btn-success">Lưu sản phẩm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

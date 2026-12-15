@@ -1,0 +1,69 @@
+﻿@model Admin_BanNoiThat_MVC.Models.Entities.SanPham
+
+@{
+    ViewData["Title"] = "Xóa sản phẩm";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    bool hasReferences =
+        (bool)ViewBag.HasOrderDetails ||
+        (bool)ViewBag.HasCartDetails ||
+        (bool)ViewBag.HasStock ||
+        (bool)ViewBag.HasOtherReferences;
+}
+
+<div class="container-fluid py-3">
+    <h2 class="fw-bold text-danger">Xóa sản phẩm</h2>
+    <p class="text-muted">Kiểm tra thông tin trước khi xóa sản phẩm.</p>
+
+    <div class="card shadow-sm border-0 p-4">
+        @if (hasReferences)
+        {
+            <div class="alert alert-warning">
+                <strong>Không thể xóa sản phẩm này.</strong>
+                <br />
+                Sản phẩm đang có dữ liệu đơn hàng, giỏ hàng, kho hoặc lịch sử liên quan.
+                <br />
+                Hãy xử lý các dữ liệu liên quan trước khi xóa.
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning">
+                Bạn có chắc chắn muốn xóa sản phẩm này khỏi hệ thống không?
+            </div>
+        }
+
+        <dl class="row">
+            <dt class="col-md-3">Mã sản phẩm</dt>
+            <dd class="col-md-9">@Model.MaSanPham</dd>
+
+            <dt class="col-md-3">Tên sản phẩm</dt>
+            <dd class="col-md-9">@Model.TenSanPham</dd>
+
+            <dt class="col-md-3">Mã SKU</dt>
+            <dd class="col-md-9">@Model.MaSku</dd>
+
+            <dt class="col-md-3">Danh mục</dt>
+            <dd class="col-md-9">@Model.MaDanhMucNavigation?.TenDanhMuc</dd>
+
+            <dt class="col-md-3">Giá bán</dt>
+            <dd class="col-md-9">@Model.GiaBan.ToString("N0") đ</dd>
+        </dl>
+
+        <hr />
+
+        <div class="d-flex justify-content-end gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+
+            @if (!hasReferences)
+            {
+                <form asp-action="Delete" asp-route-id="@Model.MaSanPham" method="post">
+                    <button type="submit" class="btn btn-danger"
+                            onclick="return confirm('Bạn chắc chắn muốn xóa sản phẩm này?');">
+                        Xác nhận xóa
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,135 @@
+﻿@model IEnumerable<Admin_BanNoiThat_MVC.Models.Entities.NguoiDung>
+
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Quản lý người dùng</h2>
+            <p class="text-muted mb-0">Quản lý tài khoản và phân quyền người dùng.</p>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body">
+            <form asp-action="Index" method="get" class="row g-2">
+                <div class="col-lg-5">
+                    <input name="search"
+                           value="@ViewBag.Search"
+                           class="form-control"
+                           placeholder="Tìm theo họ tên, email hoặc số điện thoại..." />
+                </div>
+
+                <div class="col-lg-2">
+                    <select name="status" class="form-select">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="1" selected="@(ViewBag.Status?.ToString() == "1")">Hoạt động</option>
+                        <option value="0" selected="@(ViewBag.Status?.ToString() == "0")">Ngừng hoạt động</option>
+                    </select>
+                </div>
+
+                <div class="col-lg-2">
+                    <select name="roleId"
+                            class="form-select"
+                            asp-items="@(ViewBag.Roles as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)">
+                        <option value="">Tất cả vai trò</option>
+                    </select>
+                </div>
+
+                <div class="col-lg-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-success flex-fill">Tìm kiếm</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã người dùng</th>
+                            <th>Họ và tên</th>
+                            <th>Email</th>
+                            <th>Số điện thoại</th>
+                            <th>Vai trò</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày tạo</th>
+                            <th class="text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var user in Model)
+                            {
+                                <tr>
+                                    <td>@user.MaNguoiDung</td>
+                                    <td class="fw-semibold">@user.HoTen</td>
+                                    <td>@user.Email</td>
+                                    <td>@user.SoDienThoai</td>
+                                    <td>
+                                        <span class="badge bg-info text-dark">
+                                            Vai trò @user.MaVaiTro
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (user.TrangThai == 1)
+                                        {
+                                            <span class="badge bg-success">Hoạt động</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Ngừng hoạt động</span>
+                                        }
+                                    </td>
+                                    <td>@user.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="text-center text-nowrap">
+                                        <a asp-action="Details"
+                                           asp-route-id="@user.MaNguoiDung"
+                                           class="btn btn-sm btn-outline-secondary">Xem</a>
+
+                                        <a asp-action="Edit"
+                                           asp-route-id="@user.MaNguoiDung"
+                                           class="btn btn-sm btn-outline-primary">Sửa</a>
+
+                                        <a asp-action="Delete"
+                                           asp-route-id="@user.MaNguoiDung"
+                                           class="btn btn-sm btn-outline-danger">Xóa</a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">
+                                    Không tìm thấy người dùng.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="text-muted">
+                Tổng số người dùng: <strong>@Model.Count()</strong>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,144 @@
+﻿@model IEnumerable<Admin_BanNoiThat_MVC.Models.Entities.SanPham>
+
+@{
+    ViewData["Title"] = "Quản lý sản phẩm";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Quản lý sản phẩm</h2>
+            <p class="text-muted mb-0">Quản lý danh sách sản phẩm nội thất.</p>
+        </div>
+        <a asp-action="Create" class="btn btn-success">
+            + Thêm sản phẩm
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-warning alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Tổng sản phẩm</span>
+                <h3 class="text-success fw-bold mb-0">@ViewBag.Total</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Đang kinh doanh</span>
+                <h3 class="text-primary fw-bold mb-0">@ViewBag.Active</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Ngừng kinh doanh</span>
+                <h3 class="text-danger fw-bold mb-0">@ViewBag.Inactive</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3 mb-3">
+        <form asp-action="Index" method="get" class="row g-2">
+            <div class="col-md-10">
+                <input type="text"
+                       name="search"
+                       value="@ViewBag.Search"
+                       class="form-control"
+                       placeholder="Tìm theo tên sản phẩm, mã SKU hoặc đường dẫn..." />
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-success">Tìm kiếm</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã SP</th>
+                        <th>Sản phẩm</th>
+                        <th>SKU</th>
+                        <th>Danh mục</th>
+                        <th>Giá nhập</th>
+                        <th>Giá bán</th>
+                        <th>Giảm giá</th>
+                        <th>Trạng thái</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>@item.MaSanPham</td>
+                                <td>
+                                    <strong>@item.TenSanPham</strong>
+                                    <div class="small text-muted">@item.ChatLieu</div>
+                                </td>
+                                <td>@item.MaSku</td>
+                                <td>@item.MaDanhMucNavigation?.TenDanhMuc</td>
+                                <td>@item.GiaNhap.ToString("N0") đ</td>
+                                <td class="text-success fw-semibold">
+                                    @((item.GiaBanCuoi ?? item.GiaBan).ToString("N0")) đ
+                                </td>
+                                <td>@item.PhanTramGiam.ToString("0.##")%</td>
+                                <td>
+                                    @if (item.TrangThai == 1)
+                                    {
+                                        <span class="badge bg-success">Đang kinh doanh</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Ngừng kinh doanh</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a asp-action="Details" asp-route-id="@item.MaSanPham"
+                                           class="btn btn-sm btn-outline-secondary">Xem</a>
+                                        <a asp-action="Edit" asp-route-id="@item.MaSanPham"
+                                           class="btn btn-sm btn-outline-primary">Sửa</a>
+                                        <a asp-action="Delete" asp-route-id="@item.MaSanPham"
+                                           class="btn btn-sm btn-outline-danger">Xóa</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                Không tìm thấy sản phẩm.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="text-muted small">
+            Hiển thị @Model.Count() sản phẩm
+        </div>
+    </div>
+</div>

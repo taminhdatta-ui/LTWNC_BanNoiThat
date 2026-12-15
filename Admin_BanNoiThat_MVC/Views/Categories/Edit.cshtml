@@ -1,0 +1,84 @@
+﻿@model Admin_BanNoiThat_MVC.ViewModels.DanhMucViewModel
+
+@{
+    ViewData["Title"] = "Chỉnh sửa danh mục";
+}
+
+<div class="container-fluid py-4">
+    <div class="mb-4">
+        <h2 class="fw-bold">Chỉnh sửa danh mục</h2>
+        <p class="text-muted">Cập nhật thông tin danh mục #@Model.MaDanhMuc.</p>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="Edit" asp-route-id="@Model.MaDanhMuc" method="post">
+                @Html.AntiForgeryToken()
+
+                <input asp-for="MaDanhMuc" type="hidden" />
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="TenDanhMuc" class="form-label">Tên danh mục *</label>
+                        <input asp-for="TenDanhMuc" class="form-control" />
+                        <span asp-validation-for="TenDanhMuc" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="MaDanhMucCha" class="form-label">Danh mục cha</label>
+                        <select asp-for="MaDanhMucCha"
+                                asp-items="Model.DanhSachDanhMucCha"
+                                class="form-select">
+                            <option value="">-- Không có danh mục cha --</option>
+                        </select>
+                        <span asp-validation-for="MaDanhMucCha" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="DuongDan" class="form-label">Đường dẫn</label>
+                        <input asp-for="DuongDan" class="form-control" />
+                        <span asp-validation-for="DuongDan" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="DuongDanAnh" class="form-label">Đường dẫn hình ảnh</label>
+                        <input asp-for="DuongDanAnh" class="form-control" />
+                        <span asp-validation-for="DuongDanAnh" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="ThuTuHienThi" class="form-label">Thứ tự hiển thị</label>
+                        <input asp-for="ThuTuHienThi" type="number" min="0" class="form-control" />
+                        <span asp-validation-for="ThuTuHienThi" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6 d-flex align-items-center">
+                        <div class="form-check mt-4">
+                            <input asp-for="HoatDong" class="form-check-input" />
+                            <label asp-for="HoatDong" class="form-check-label">Đang hoạt động</label>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="MoTa" class="form-label">Mô tả</label>
+                        <textarea asp-for="MoTa" class="form-control" rows="4"></textarea>
+                        <span asp-validation-for="MoTa" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <hr class="my-4" />
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
