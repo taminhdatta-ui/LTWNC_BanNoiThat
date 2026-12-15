@@ -1,12 +1,13 @@
-﻿@model Admin_BanNoiThat_MVC.Models.Entities.DonHang
+﻿@using Admin_BanNoiThat_MVC.Helpers
+@model Admin_BanNoiThat_MVC.Models.Entities.DonHang
 
 @{
     ViewData["Title"] = "Xóa đơn hàng";
     Layout = "~/Views/Shared/_Layout.cshtml";
 
-    bool hasDetails = ViewBag.HasDetails ?? false;
-    bool hasHistory = ViewBag.HasHistory ?? false;
-    bool canDelete = !hasDetails && !hasHistory;
+    bool hasReferences = ViewBag.HasReferences as bool? ?? false;
+    var referenceReasons = ViewBag.ReferenceReasons as List<string> ?? new List<string>();
+    bool canDelete = !hasReferences;
 }
 
 <div class="container-fluid py-3">
@@ -25,7 +26,7 @@
         {
             <div class="alert alert-warning">
                 <strong>Không thể xóa đơn hàng này.</strong>
-                <div>Đơn hàng đã có dữ liệu chi tiết hoặc lịch sử trạng thái.</div>
+                <div>Đơn hàng đã phát sinh dữ liệu liên quan: @string.Join(", ", referenceReasons).</div>
                 <div>Để bảo toàn lịch sử giao dịch, hệ thống không cho phép xóa.</div>
             </div>
         }
@@ -47,6 +48,13 @@
             <dt class="col-md-3">Số điện thoại</dt>
             <dd class="col-md-9">@Model.SdtNguoiNhan</dd>
 
+            <dt class="col-md-3">Trạng thái đơn</dt>
+            <dd class="col-md-9">
+                <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(Model.TrangThaiDon)">
+                    @OrderStatusHelper.GetOrderStatusText(Model.TrangThaiDon)
+                </span>
+            </dd>
+
             <dt class="col-md-3">Tổng tiền</dt>
             <dd class="col-md-9 text-success fw-bold">
                 @Model.TongTien.ToString("N0") đ
@@ -66,7 +74,6 @@
                 <form asp-action="Delete" asp-route-id="@Model.MaDonHang"
                       method="post"
                       onsubmit="return confirm('Bạn chắc chắn muốn xóa đơn hàng này?');">
-                    @Html.AntiForgeryToken()
                     <button type="submit" class="btn btn-danger">
                         Xác nhận xóa
                     </button>

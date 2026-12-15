@@ -105,11 +105,15 @@
                                 <td>
                                     @if (item.TrangThai == 1)
                                     {
-                                        <span class="badge bg-success">Đang kinh doanh</span>
+                                        <span class="badge bg-success">Đang bán</span>
+                                    }
+                                    else if (item.TrangThai == 2)
+                                    {
+                                        <span class="badge bg-danger">Ngừng kinh doanh</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary">Ngừng kinh doanh</span>
+                                        <span class="badge bg-secondary">Đang ẩn</span>
                                     }
                                 </td>
                                 <td class="text-center">

@@ -1,15 +1,15 @@
-﻿
-using Admin_BanNoiThat_MVC.Data;
+﻿using Admin_BanNoiThat_MVC.Data;
+using Admin_BanNoiThat_MVC.Helpers;
 using Admin_BanNoiThat_MVC.Models.Entities;
 using Admin_BanNoiThat_MVC.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using System.Globalization;
-using System.Text;
 
 namespace Admin_BanNoiThat_MVC.Controllers;
 
+[Authorize(Roles = "QuanTri")]
 public class CategoriesController : Controller
 {
     private readonly QuanLyNoiThatContext _context;
@@ -71,7 +71,6 @@ public class CategoriesController : Controller
         };
 
         await LoadParentCategories(model);
-
         return View(model);
     }
 
@@ -80,12 +79,19 @@ public class CategoriesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(DanhMucViewModel model)
     {
-        model.DuongDan = GenerateSlug(
+        model.TenDanhMuc = model.TenDanhMuc.Trim();
+        model.DuongDan = SlugHelper.GenerateSlug(
             string.IsNullOrWhiteSpace(model.DuongDan)
                 ? model.TenDanhMuc
                 : model.DuongDan);
 
-        if (await _context.DanhMucs.AnyAsync(x => x.DuongDan == model.DuongDan))
+        if (string.IsNullOrWhiteSpace(model.DuongDan))
+        {
+            ModelState.AddModelError(
+                nameof(model.DuongDan),
+                "Không thể tạo đường dẫn hợp lệ. Vui lòng nhập đường dẫn không dấu.");
+        }
+        else if (await _context.DanhMucs.AnyAsync(x => x.DuongDan == model.DuongDan))
         {
             ModelState.AddModelError(
                 nameof(model.DuongDan),
@@ -93,8 +99,7 @@ public class CategoriesController : Controller
         }
 
         if (model.MaDanhMucCha.HasValue &&
-            !await _context.DanhMucs.AnyAsync(
-                x => x.MaDanhMuc == model.MaDanhMucCha.Value))
+            !await _context.DanhMucs.AnyAsync(x => x.MaDanhMuc == model.MaDanhMucCha.Value))
         {
             ModelState.AddModelError(
                 nameof(model.MaDanhMucCha),
@@ -109,20 +114,28 @@ public class CategoriesController : Controller
 
         var category = new DanhMuc
         {
-            TenDanhMuc = model.TenDanhMuc.Trim(),
+            TenDanhMuc = model.TenDanhMuc,
             MaDanhMucCha = model.MaDanhMucCha,
             DuongDan = model.DuongDan,
-            MoTa = model.MoTa,
-            DuongDanAnh = model.DuongDanAnh,
+            MoTa = string.IsNullOrWhiteSpace(model.MoTa) ? null : model.MoTa.Trim(),
+            DuongDanAnh = string.IsNullOrWhiteSpace(model.DuongDanAnh) ? null : model.DuongDanAnh.Trim(),
             ThuTuHienThi = model.ThuTuHienThi,
             HoatDong = model.HoatDong
         };
 
         _context.DanhMucs.Add(category);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            ModelState.AddModelError(string.Empty, DbExceptionHelper.GetFriendlyMessage(ex));
+            await LoadParentCategories(model);
+            return View(model);
+        }
 
         TempData["Success"] = "Thêm danh mục thành công.";
-
         return RedirectToAction(nameof(Index));
     }
 
@@ -131,9 +144,7 @@ public class CategoriesController : Controller
     {
         if (id == null) return NotFound();
 
-        var category = await _context.DanhMucs
-            .FindAsync(id);
-
+        var category = await _context.DanhMucs.FindAsync(id);
         if (category == null) return NotFound();
 
         var model = new DanhMucViewModel
@@ -149,32 +160,33 @@ public class CategoriesController : Controller
         };
 
         await LoadParentCategories(model, category.MaDanhMuc);
-
         return View(model);
     }
 
     // POST: /Categories/Edit/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(
-        int id,
-        DanhMucViewModel model)
+    public async Task<IActionResult> Edit(int id, DanhMucViewModel model)
     {
         if (id != model.MaDanhMuc) return NotFound();
 
-        var category = await _context.DanhMucs
-            .FindAsync(id);
-
+        var category = await _context.DanhMucs.FindAsync(id);
         if (category == null) return NotFound();
 
-        model.DuongDan = GenerateSlug(
+        model.TenDanhMuc = model.TenDanhMuc.Trim();
+        model.DuongDan = SlugHelper.GenerateSlug(
             string.IsNullOrWhiteSpace(model.DuongDan)
                 ? model.TenDanhMuc
                 : model.DuongDan);
 
-        if (await _context.DanhMucs.AnyAsync(
-            x => x.DuongDan == model.DuongDan &&
-                 x.MaDanhMuc != id))
+        if (string.IsNullOrWhiteSpace(model.DuongDan))
+        {
+            ModelState.AddModelError(
+                nameof(model.DuongDan),
+                "Không thể tạo đường dẫn hợp lệ. Vui lòng nhập đường dẫn không dấu.");
+        }
+        else if (await _context.DanhMucs.AnyAsync(
+            x => x.DuongDan == model.DuongDan && x.MaDanhMuc != id))
         {
             ModelState.AddModelError(
                 nameof(model.DuongDan),
@@ -187,14 +199,20 @@ public class CategoriesController : Controller
                 nameof(model.MaDanhMucCha),
                 "Không thể chọn chính danh mục này làm danh mục cha.");
         }
-
-        if (model.MaDanhMucCha.HasValue &&
-            !await _context.DanhMucs.AnyAsync(
-                x => x.MaDanhMuc == model.MaDanhMucCha.Value))
+        else if (model.MaDanhMucCha.HasValue)
         {
-            ModelState.AddModelError(
-                nameof(model.MaDanhMucCha),
-                "Danh mục cha không tồn tại.");
+            if (!await _context.DanhMucs.AnyAsync(x => x.MaDanhMuc == model.MaDanhMucCha.Value))
+            {
+                ModelState.AddModelError(
+                    nameof(model.MaDanhMucCha),
+                    "Danh mục cha không tồn tại.");
+            }
+            else if (await WouldCreateCycleAsync(id, model.MaDanhMucCha.Value))
+            {
+                ModelState.AddModelError(
+                    nameof(model.MaDanhMucCha),
+                    "Không thể chọn danh mục con/cháu làm danh mục cha (tạo vòng lặp).");
+            }
         }
 
         if (!ModelState.IsValid)
@@ -203,18 +221,26 @@ public class CategoriesController : Controller
             return View(model);
         }
 
-        category.TenDanhMuc = model.TenDanhMuc.Trim();
+        category.TenDanhMuc = model.TenDanhMuc;
         category.MaDanhMucCha = model.MaDanhMucCha;
         category.DuongDan = model.DuongDan;
-        category.MoTa = model.MoTa;
-        category.DuongDanAnh = model.DuongDanAnh;
+        category.MoTa = string.IsNullOrWhiteSpace(model.MoTa) ? null : model.MoTa.Trim();
+        category.DuongDanAnh = string.IsNullOrWhiteSpace(model.DuongDanAnh) ? null : model.DuongDanAnh.Trim();
         category.ThuTuHienThi = model.ThuTuHienThi;
         category.HoatDong = model.HoatDong;
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            ModelState.AddModelError(string.Empty, DbExceptionHelper.GetFriendlyMessage(ex));
+            await LoadParentCategories(model, id);
+            return View(model);
+        }
 
         TempData["Success"] = "Cập nhật danh mục thành công.";
-
         return RedirectToAction(nameof(Index));
     }
 
@@ -230,11 +256,8 @@ public class CategoriesController : Controller
 
         if (category == null) return NotFound();
 
-        ViewBag.HasChildren = await _context.DanhMucs
-            .AnyAsync(x => x.MaDanhMucCha == id);
-
-        ViewBag.HasProducts = await _context.SanPhams
-            .AnyAsync(x => x.MaDanhMuc == id);
+        ViewBag.HasChildren = await _context.DanhMucs.AnyAsync(x => x.MaDanhMucCha == id);
+        ViewBag.HasProducts = await _context.SanPhams.AnyAsync(x => x.MaDanhMuc == id);
 
         return View(category);
     }
@@ -245,29 +268,55 @@ public class CategoriesController : Controller
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         var category = await _context.DanhMucs.FindAsync(id);
-
         if (category == null) return NotFound();
 
-        bool hasChildren = await _context.DanhMucs
-            .AnyAsync(x => x.MaDanhMucCha == id);
-
-        bool hasProducts = await _context.SanPhams
-            .AnyAsync(x => x.MaDanhMuc == id);
+        bool hasChildren = await _context.DanhMucs.AnyAsync(x => x.MaDanhMucCha == id);
+        bool hasProducts = await _context.SanPhams.AnyAsync(x => x.MaDanhMuc == id);
 
         if (hasChildren || hasProducts)
         {
             TempData["Error"] =
                 "Không thể xóa danh mục đang có danh mục con hoặc sản phẩm.";
-
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Delete), new { id });
         }
 
         _context.DanhMucs.Remove(category);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(
+                ex,
+                "Không thể xóa danh mục do còn dữ liệu liên quan.");
+            return RedirectToAction(nameof(Delete), new { id });
+        }
 
         TempData["Success"] = "Xóa danh mục thành công.";
-
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<bool> WouldCreateCycleAsync(int categoryId, int newParentId)
+    {
+        var parentMap = await _context.DanhMucs
+            .AsNoTracking()
+            .Select(x => new { x.MaDanhMuc, x.MaDanhMucCha })
+            .ToDictionaryAsync(x => x.MaDanhMuc, x => x.MaDanhMucCha);
+
+        var visited = new HashSet<int> { categoryId };
+        int? current = newParentId;
+
+        while (current.HasValue)
+        {
+            if (!visited.Add(current.Value))
+                return true;
+
+            if (!parentMap.TryGetValue(current.Value, out current))
+                break;
+        }
+
+        return false;
     }
 
     private async Task LoadParentCategories(
@@ -288,32 +337,5 @@ public class CategoriesController : Controller
                 Selected = model.MaDanhMucCha == x.MaDanhMuc
             })
             .ToList();
-    }
-
-    private static string GenerateSlug(string text)
-    {
-        text = text.Trim().ToLowerInvariant();
-
-        string normalized = text.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder();
-
-        foreach (char c in normalized)
-        {
-            var category = CharUnicodeInfo.GetUnicodeCategory(c);
-
-            if (category != UnicodeCategory.NonSpacingMark)
-                builder.Append(c);
-        }
-
-        string result = builder.ToString()
-            .Normalize(NormalizationForm.FormC)
-            .Replace('đ', 'd')
-            .Replace('Đ', 'd');
-
-        result = System.Text.RegularExpressions.Regex
-            .Replace(result, @"[^a-z0-9]+", "-")
-            .Trim('-');
-
-        return result;
     }
 }

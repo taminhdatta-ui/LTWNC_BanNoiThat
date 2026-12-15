@@ -126,6 +126,15 @@ html, body {
         font-weight: 650;
     }
 
+.sidebar-badge {
+    margin-left: auto;
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #cbe3dc;
+}
+
 .sidebar-bottom {
     min-height: 76px;
     border-top: 1px solid rgba(255,255,255,0.1);

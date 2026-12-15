@@ -2,3 +2,12 @@
 **/obj/
 .vs/
 **/*.csproj.user
+
+# Visual Studio
+.vscode/
+*.user
+*.suo
+
+# Local configuration and secrets
+**/appsettings.Development.json
+**/secrets.json

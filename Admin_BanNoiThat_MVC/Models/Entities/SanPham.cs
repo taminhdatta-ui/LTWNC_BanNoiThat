@@ -91,7 +91,7 @@ public partial class SanPham
     public virtual ICollection<DanhGium> DanhGia { get; set; } = new List<DanhGium>();
 
     [InverseProperty("MaSanPhamNavigation")]
-    public virtual HinhAnhSanPham? HinhAnhSanPham { get; set; }
+    public virtual ICollection<HinhAnhSanPham> HinhAnhSanPhams { get; set; } = new List<HinhAnhSanPham>();
 
     [InverseProperty("MaSanPhamNavigation")]
     public virtual ICollection<LichSuTonKho> LichSuTonKhos { get; set; } = new List<LichSuTonKho>();

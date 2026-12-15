@@ -85,7 +85,7 @@
                                     <td>@user.SoDienThoai</td>
                                     <td>
                                         <span class="badge bg-info text-dark">
-                                            Vai trò @user.MaVaiTro
+                                            @(user.MaVaiTroNavigation?.MoTa ?? user.MaVaiTroNavigation?.TenVaiTro ?? $"Vai trò {user.MaVaiTro}")
                                         </span>
                                     </td>
                                     <td>

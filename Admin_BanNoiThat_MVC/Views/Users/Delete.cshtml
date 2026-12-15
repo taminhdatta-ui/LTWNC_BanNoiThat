@@ -4,10 +4,10 @@
     ViewData["Title"] = "Xóa người dùng";
     Layout = "~/Views/Shared/_Layout.cshtml";
 
-    bool hasReferences =
-        (ViewBag.HasOrders as bool? ?? false) ||
-        (ViewBag.HasDeliveryAssignments as bool? ?? false) ||
-        (ViewBag.HasHistory as bool? ?? false);
+    bool isCurrentUser = ViewBag.IsCurrentUser as bool? ?? false;
+    bool hasReferences = ViewBag.HasReferences as bool? ?? false;
+    var referenceReasons = ViewBag.ReferenceReasons as List<string> ?? new List<string>();
+    bool cannotDelete = isCurrentUser || hasReferences;
 }
 
 <div class="container-fluid py-3">
@@ -16,15 +16,26 @@
         <p class="text-muted">Kiểm tra thông tin trước khi xóa tài khoản.</p>
     </div>
 
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
     <div class="card border-0 shadow-sm">
         <div class="card-body p-4">
 
-            @if (hasReferences)
+            @if (isCurrentUser)
+            {
+                <div class="alert alert-warning">
+                    <strong>Không thể tự xóa tài khoản đang đăng nhập.</strong>
+                </div>
+            }
+            else if (hasReferences)
             {
                 <div class="alert alert-warning">
                     <strong>Không thể xóa người dùng này.</strong>
-                    <div>Tài khoản đã phát sinh đơn hàng, giao hàng hoặc lịch sử thay đổi.</div>
-                    <div>Để bảo toàn dữ liệu, hệ thống không cho phép xóa tài khoản.</div>
+                    <div>Tài khoản đang có dữ liệu liên kết: @string.Join(", ", referenceReasons).</div>
+                    <div>Để bảo toàn dữ liệu, hệ thống không cho phép xóa tài khoản. Bạn có thể chuyển trạng thái sang Ngừng hoạt động.</div>
                 </div>
             }
             else
@@ -53,8 +64,8 @@
                     <div>@Model.SoDienThoai</div>
                 </div>
                 <div class="col-md-6">
-                    <strong>Mã vai trò</strong>
-                    <div>@Model.MaVaiTro</div>
+                    <strong>Vai trò</strong>
+                    <div>@(Model.MaVaiTroNavigation?.MoTa ?? Model.MaVaiTroNavigation?.TenVaiTro ?? $"Vai trò {Model.MaVaiTro}")</div>
                 </div>
                 <div class="col-md-6">
                     <strong>Trạng thái</strong>
@@ -67,13 +78,12 @@
             <div class="d-flex justify-content-end gap-2">
                 <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
 
-                @if (!hasReferences)
+                @if (!cannotDelete)
                 {
                     <form asp-action="Delete"
                           asp-route-id="@Model.MaNguoiDung"
                           method="post"
                           onsubmit="return confirm('Bạn chắc chắn muốn xóa người dùng này?');">
-                        @Html.AntiForgeryToken()
                         <button type="submit" class="btn btn-danger">Xác nhận xóa</button>
                     </form>
                 }

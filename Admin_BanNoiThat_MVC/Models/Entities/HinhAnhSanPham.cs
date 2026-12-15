@@ -24,6 +24,6 @@ public partial class HinhAnhSanPham
     public int ThuTuHienThi { get; set; }
 
     [ForeignKey("MaSanPham")]
-    [InverseProperty("HinhAnhSanPham")]
+    [InverseProperty("HinhAnhSanPhams")]
     public virtual SanPham MaSanPhamNavigation { get; set; } = null!;
 }

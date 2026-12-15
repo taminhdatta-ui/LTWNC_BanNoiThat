@@ -1,4 +1,5 @@
-﻿@model Admin_BanNoiThat_MVC.ViewModels.DashboardViewModel
+﻿@using Admin_BanNoiThat_MVC.Helpers
+@model Admin_BanNoiThat_MVC.ViewModels.DashboardViewModel
 
 @{
     ViewData["Title"] = "Tổng quan quản trị";
@@ -7,8 +8,6 @@
         1
     );
 }
-
-<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
 
 <div class="dashboard">
 
@@ -141,7 +140,7 @@
                         <th>Người nhận</th>
                         <th>Ngày tạo</th>
                         <th>Tổng tiền</th>
-                        <th>Trạng thái (mã)</th>
+                        <th>Trạng thái</th>
                     </tr>
                 </thead>
 
@@ -152,7 +151,12 @@
                         {
                             <tr>
                                 <td class="order-code">
-                                    @donHang.SoDonHang
+                                    <a asp-controller="Orders"
+                                       asp-action="Details"
+                                       asp-route-id="@donHang.MaDonHang"
+                                       class="text-decoration-none order-code">
+                                        @donHang.SoDonHang
+                                    </a>
                                 </td>
 
                                 <td>@donHang.TenNguoiNhan</td>
@@ -166,7 +170,9 @@
                                 </td>
 
                                 <td>
-                                    @donHang.TrangThaiDon
+                                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(donHang.TrangThaiDon)">
+                                        @OrderStatusHelper.GetOrderStatusText(donHang.TrangThaiDon)
+                                    </span>
                                 </td>
                             </tr>
                         }

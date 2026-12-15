@@ -1,13 +1,15 @@
-﻿
+﻿using System.Security.Claims;
 using Admin_BanNoiThat_MVC.Data;
-using Admin_BanNoiThat_MVC.Models.Entities;
+using Admin_BanNoiThat_MVC.Helpers;
 using Admin_BanNoiThat_MVC.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace Admin_BanNoiThat_MVC.Controllers;
 
+[Authorize(Roles = "QuanTri")]
 public class UsersController : Controller
 {
     private readonly QuanLyNoiThatContext _context;
@@ -44,7 +46,6 @@ public class UsersController : Controller
         ViewBag.Search = search;
         ViewBag.Status = status;
         ViewBag.RoleId = roleId;
-
         ViewBag.Roles = await LoadRoleList(roleId);
 
         var users = await query
@@ -78,7 +79,6 @@ public class UsersController : Controller
             return NotFound();
 
         var user = await _context.NguoiDungs.FindAsync(id);
-
         if (user == null)
             return NotFound();
 
@@ -94,7 +94,6 @@ public class UsersController : Controller
         };
 
         await LoadEditRoles(model);
-
         return View(model);
     }
 
@@ -107,28 +106,46 @@ public class UsersController : Controller
             return NotFound();
 
         var user = await _context.NguoiDungs.FindAsync(id);
-
         if (user == null)
             return NotFound();
+
+        model.HoTen = model.HoTen.Trim();
+        model.Email = model.Email.Trim();
+        model.SoDienThoai = model.SoDienThoai.Trim();
+
+        if (model.TrangThai is not (0 or 1))
+        {
+            ModelState.AddModelError(nameof(model.TrangThai), "Trạng thái tài khoản không hợp lệ.");
+        }
 
         if (await _context.NguoiDungs.AnyAsync(x =>
             x.Email == model.Email && x.MaNguoiDung != id))
         {
-            ModelState.AddModelError(
-                nameof(model.Email), "Email đã được sử dụng.");
+            ModelState.AddModelError(nameof(model.Email), "Email đã được sử dụng.");
         }
 
         if (await _context.NguoiDungs.AnyAsync(x =>
             x.SoDienThoai == model.SoDienThoai && x.MaNguoiDung != id))
         {
-            ModelState.AddModelError(
-                nameof(model.SoDienThoai), "Số điện thoại đã được sử dụng.");
+            ModelState.AddModelError(nameof(model.SoDienThoai), "Số điện thoại đã được sử dụng.");
         }
 
-        if (!await _context.VaiTros.AnyAsync(x => x.MaVaiTro == model.MaVaiTro))
+        var targetRole = await _context.VaiTros
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.MaVaiTro == model.MaVaiTro);
+
+        if (targetRole == null)
         {
-            ModelState.AddModelError(
-                nameof(model.MaVaiTro), "Vai trò không tồn tại.");
+            ModelState.AddModelError(nameof(model.MaVaiTro), "Vai trò không tồn tại.");
+        }
+
+        if (GetCurrentAdminId() == id)
+        {
+            if (model.TrangThai != 1)
+                ModelState.AddModelError(nameof(model.TrangThai), "Không thể tự khóa tài khoản quản trị đang đăng nhập.");
+
+            if (targetRole != null && !string.Equals(targetRole.TenVaiTro, "QuanTri", StringComparison.OrdinalIgnoreCase))
+                ModelState.AddModelError(nameof(model.MaVaiTro), "Không thể tự hạ quyền tài khoản quản trị đang đăng nhập.");
         }
 
         if (!ModelState.IsValid)
@@ -137,9 +154,9 @@ public class UsersController : Controller
             return View(model);
         }
 
-        user.HoTen = model.HoTen.Trim();
-        user.Email = model.Email.Trim();
-        user.SoDienThoai = model.SoDienThoai.Trim();
+        user.HoTen = model.HoTen;
+        user.Email = model.Email;
+        user.SoDienThoai = model.SoDienThoai;
         user.MaVaiTro = model.MaVaiTro;
         user.TrangThai = model.TrangThai;
         user.AnhDaiDien = string.IsNullOrWhiteSpace(model.AnhDaiDien)
@@ -147,10 +164,18 @@ public class UsersController : Controller
             : model.AnhDaiDien.Trim();
         user.NgayCapNhat = DateTime.Now;
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            ModelState.AddModelError(string.Empty, DbExceptionHelper.GetFriendlyMessage(ex));
+            await LoadEditRoles(model);
+            return View(model);
+        }
 
         TempData["Success"] = "Cập nhật người dùng thành công.";
-
         return RedirectToAction(nameof(Index));
     }
 
@@ -168,14 +193,10 @@ public class UsersController : Controller
         if (user == null)
             return NotFound();
 
-        ViewBag.HasOrders = await _context.DonHangs
-            .AnyAsync(x => x.NguoiXacNhan == id);
-
-        ViewBag.HasDeliveryAssignments = await _context.GiaoHangs
-            .AnyAsync(x => x.NguoiPhanCong == id);
-
-        ViewBag.HasHistory = await _context.LichSuTrangThaiDonHangs
-            .AnyAsync(x => x.NguoiThayDoi == id);
+        var refs = await GetUserReferencesAsync(id.Value);
+        ViewBag.IsCurrentUser = GetCurrentAdminId() == id.Value;
+        ViewBag.HasReferences = refs.HasAny;
+        ViewBag.ReferenceReasons = refs.Reasons;
 
         return View(user);
     }
@@ -186,32 +207,70 @@ public class UsersController : Controller
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         var user = await _context.NguoiDungs.FindAsync(id);
-
         if (user == null)
             return NotFound();
 
-        bool hasReferences =
-            await _context.DonHangs.AnyAsync(x => x.NguoiXacNhan == id) ||
-            await _context.GiaoHangs.AnyAsync(x => x.NguoiPhanCong == id) ||
-            await _context.LichSuTrangThaiDonHangs.AnyAsync(x => x.NguoiThayDoi == id) ||
-            await _context.LichSuTonKhos.AnyAsync(x => x.NguoiTao == id) ||
-            await _context.NhatKyGiaoHangs.AnyAsync(x => x.NguoiTao == id) ||
-            await _context.ThongBaos.AnyAsync(x => x.MaNguoiDung == id);
+        if (GetCurrentAdminId() == id)
+        {
+            TempData["Error"] = "Không thể tự xóa tài khoản quản trị đang đăng nhập.";
+            return RedirectToAction(nameof(Delete), new { id });
+        }
 
-        if (hasReferences)
+        var refs = await GetUserReferencesAsync(id);
+        if (refs.HasAny)
         {
             TempData["Error"] =
-                "Không thể xóa người dùng vì tài khoản đã phát sinh dữ liệu liên quan.";
-
-            return RedirectToAction(nameof(Index));
+                $"Không thể xóa người dùng vì tài khoản đang liên kết dữ liệu: {string.Join(", ", refs.Reasons)}.";
+            return RedirectToAction(nameof(Delete), new { id });
         }
 
         _context.NguoiDungs.Remove(user);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(
+                ex,
+                "Không thể xóa người dùng do còn dữ liệu tham chiếu trong hệ thống.");
+            return RedirectToAction(nameof(Delete), new { id });
+        }
 
         TempData["Success"] = "Xóa người dùng thành công.";
-
         return RedirectToAction(nameof(Index));
+    }
+
+    private int? GetCurrentAdminId()
+    {
+        var rawId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(rawId, out var adminId) ? adminId : null;
+    }
+
+    private async Task<(bool HasAny, List<string> Reasons)> GetUserReferencesAsync(int userId)
+    {
+        var reasons = new List<string>();
+
+        if (await _context.KhachHangs.AnyAsync(x => x.MaNguoiDung == userId))
+            reasons.Add("Hồ sơ khách hàng");
+        if (await _context.NhanVienGiaoHangs.AnyAsync(x => x.MaNguoiDung == userId))
+            reasons.Add("Hồ sơ nhân viên giao hàng");
+        if (await _context.NhanVienKhos.AnyAsync(x => x.MaNguoiDung == userId))
+            reasons.Add("Hồ sơ nhân viên kho");
+        if (await _context.DonHangs.AnyAsync(x => x.NguoiXacNhan == userId))
+            reasons.Add("Đơn hàng đã xác nhận");
+        if (await _context.GiaoHangs.AnyAsync(x => x.NguoiPhanCong == userId))
+            reasons.Add("Phân công giao hàng");
+        if (await _context.LichSuTrangThaiDonHangs.AnyAsync(x => x.NguoiThayDoi == userId))
+            reasons.Add("Lịch sử trạng thái đơn hàng");
+        if (await _context.LichSuTonKhos.AnyAsync(x => x.NguoiTao == userId))
+            reasons.Add("Lịch sử tồn kho");
+        if (await _context.NhatKyGiaoHangs.AnyAsync(x => x.NguoiTao == userId))
+            reasons.Add("Nhật ký giao hàng");
+        if (await _context.ThongBaos.AnyAsync(x => x.MaNguoiDung == userId))
+            reasons.Add("Thông báo");
+
+        return (reasons.Count > 0, reasons);
     }
 
     private async Task<List<SelectListItem>> LoadRoleList(int? selectedId = null)
@@ -222,7 +281,7 @@ public class UsersController : Controller
             .Select(x => new SelectListItem
             {
                 Value = x.MaVaiTro.ToString(),
-                Text = "Vai trò " + x.MaVaiTro,
+                Text = string.IsNullOrWhiteSpace(x.MoTa) ? x.TenVaiTro : x.MoTa,
                 Selected = selectedId == x.MaVaiTro
             })
             .ToListAsync();

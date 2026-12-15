@@ -1,10 +1,12 @@
 ﻿using Admin_BanNoiThat_MVC.Data;
 using Admin_BanNoiThat_MVC.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Admin_BanNoiThat_MVC.Controllers;
 
+[Authorize(Roles = "QuanTri")]
 public class DashboardController : Controller
 {
     private readonly QuanLyNoiThatContext _context;
@@ -80,5 +82,14 @@ public class DashboardController : Controller
             .ToList();
 
         return View(viewModel);
+    }
+
+    public IActionResult ComingSoon(string? feature)
+    {
+        ViewBag.FeatureName = string.IsNullOrWhiteSpace(feature)
+            ? "Chức năng mở rộng"
+            : feature.Trim();
+
+        return View();
     }
 }

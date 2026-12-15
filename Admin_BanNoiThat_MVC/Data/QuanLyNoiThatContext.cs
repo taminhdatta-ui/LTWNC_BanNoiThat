@@ -205,7 +205,10 @@ public partial class QuanLyNoiThatContext : DbContext
                 .IsUnique()
                 .HasFilter("([LaAnhChinh]=(1))");
 
-            entity.HasOne(d => d.MaSanPhamNavigation).WithOne(p => p.HinhAnhSanPham).HasConstraintName("FK_HinhAnhSanPham_SanPham");
+            entity.HasOne(d => d.MaSanPhamNavigation)
+                .WithMany(p => p.HinhAnhSanPhams)
+                .HasForeignKey(d => d.MaSanPham)
+                .HasConstraintName("FK_HinhAnhSanPham_SanPham");
         });
 
         modelBuilder.Entity<KhachHang>(entity =>

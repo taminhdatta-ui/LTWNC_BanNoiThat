@@ -1,0 +1,44 @@
+@model Admin_BanNoiThat_MVC.ViewModels.Suppliers.SupplierViewModel
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="TenNhaCungCap" class="form-label">
+            Tên nhà cung cấp <span class="text-danger">*</span>
+        </label>
+        <input asp-for="TenNhaCungCap" class="form-control" placeholder="Nhập tên nhà cung cấp..." />
+        <span asp-validation-for="TenNhaCungCap" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="NguoiLienHe" class="form-label"></label>
+        <input asp-for="NguoiLienHe" class="form-control" placeholder="Nhập tên người liên hệ..." />
+        <span asp-validation-for="NguoiLienHe" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="SoDienThoai" class="form-label"></label>
+        <input asp-for="SoDienThoai" class="form-control" placeholder="Ví dụ: 0911222333" />
+        <span asp-validation-for="SoDienThoai" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" placeholder="sales@nhacungcap.vn" />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-8">
+        <label asp-for="DiaChi" class="form-label"></label>
+        <input asp-for="DiaChi" class="form-control" placeholder="Nhập địa chỉ nhà cung cấp..." />
+        <span asp-validation-for="DiaChi" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-4 d-flex align-items-center">
+        <div class="form-check mt-4">
+            <input asp-for="HoatDong" class="form-check-input" />
+            <label asp-for="HoatDong" class="form-check-label">Đang hoạt động</label>
+        </div>
+    </div>
+</div>

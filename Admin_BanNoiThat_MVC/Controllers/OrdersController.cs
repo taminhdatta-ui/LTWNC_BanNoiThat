@@ -1,11 +1,15 @@
-﻿
+﻿using System.Security.Claims;
 using Admin_BanNoiThat_MVC.Data;
+using Admin_BanNoiThat_MVC.Helpers;
 using Admin_BanNoiThat_MVC.Models.Entities;
+using Admin_BanNoiThat_MVC.ViewModels.Orders;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Admin_BanNoiThat_MVC.Controllers;
 
+[Authorize(Roles = "QuanTri")]
 public class OrdersController : Controller
 {
     private readonly QuanLyNoiThatContext _context;
@@ -40,11 +44,25 @@ public class OrdersController : Controller
                 x.SdtNguoiNhan.Contains(search));
         }
 
-        if (byte.TryParse(status, out byte orderStatus))
+        byte? parsedStatus = null;
+        if (byte.TryParse(status, out byte orderStatus) && OrderStatusHelper.IsValidOrderStatus(orderStatus))
+        {
+            parsedStatus = orderStatus;
             query = query.Where(x => x.TrangThaiDon == orderStatus);
+        }
 
-        if (byte.TryParse(paymentStatus, out byte payStatus))
+        byte? parsedPaymentStatus = null;
+        if (byte.TryParse(paymentStatus, out byte payStatus) && OrderStatusHelper.IsValidPaymentStatus(payStatus))
+        {
+            parsedPaymentStatus = payStatus;
             query = query.Where(x => x.TrangThaiThanhToan == payStatus);
+        }
+
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+        {
+            TempData["Error"] = "Ngày bắt đầu không được lớn hơn ngày kết thúc.";
+            (fromDate, toDate) = (toDate, fromDate);
+        }
 
         if (fromDate.HasValue)
         {
@@ -73,8 +91,10 @@ public class OrdersController : Controller
             .ToListAsync();
 
         ViewBag.Search = search;
-        ViewBag.Status = status;
-        ViewBag.PaymentStatus = paymentStatus;
+        ViewBag.Status = parsedStatus?.ToString();
+        ViewBag.PaymentStatus = parsedPaymentStatus?.ToString();
+        ViewBag.OrderStatuses = OrderStatusHelper.GetOrderStatusSelectList(parsedStatus);
+        ViewBag.PaymentStatuses = OrderStatusHelper.GetPaymentStatusSelectList(parsedPaymentStatus);
         ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
         ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
         ViewBag.Page = page;
@@ -83,7 +103,7 @@ public class OrdersController : Controller
 
         ViewBag.TotalOrders = await _context.DonHangs.CountAsync();
         ViewBag.TotalRevenue = await _context.DonHangs
-            .Where(x => x.TrangThaiThanhToan == 1)
+            .Where(x => x.TrangThaiThanhToan == 1 && x.TrangThaiDon != 6)
             .SumAsync(x => (decimal?)x.TongTien) ?? 0;
 
         return View(orders);
@@ -102,6 +122,7 @@ public class OrdersController : Controller
             .Include(x => x.LichSuTrangThaiDonHangs)
                 .ThenInclude(x => x.NguoiThayDoiNavigation)
             .Include(x => x.MaKhuyenMaiNavigation)
+            .Include(x => x.NguoiXacNhanNavigation)
             .FirstOrDefaultAsync(x => x.MaDonHang == id);
 
         if (order == null)
@@ -123,50 +144,113 @@ public class OrdersController : Controller
         if (order == null)
             return NotFound();
 
-        return View(order);
+        var model = new OrderEditViewModel
+        {
+            MaDonHang = order.MaDonHang,
+            SoDonHang = order.SoDonHang,
+            TenNguoiNhan = order.TenNguoiNhan,
+            TongTien = order.TongTien,
+            NgayTao = order.NgayTao,
+            TrangThaiDon = order.TrangThaiDon,
+            TrangThaiThanhToan = order.TrangThaiThanhToan,
+            GhiChu = order.GhiChu,
+            LyDoHuy = order.LyDoHuy
+        };
+
+        LoadOrderEditSelectLists(model);
+        return View(model);
     }
 
     // POST: /Orders/Edit/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(
-        int id,
-        byte trangThaiDon,
-        byte trangThaiThanhToan,
-        string? ghiChu)
+    public async Task<IActionResult> Edit(int id, OrderEditViewModel model)
     {
+        if (id != model.MaDonHang)
+            return NotFound();
+
         var order = await _context.DonHangs
             .FirstOrDefaultAsync(x => x.MaDonHang == id);
 
         if (order == null)
             return NotFound();
 
-        byte oldStatus = order.TrangThaiDon;
+        model.SoDonHang = order.SoDonHang;
+        model.TenNguoiNhan = order.TenNguoiNhan;
+        model.TongTien = order.TongTien;
+        model.NgayTao = order.NgayTao;
 
-        order.TrangThaiDon = trangThaiDon;
-        order.TrangThaiThanhToan = trangThaiThanhToan;
-        order.GhiChu = string.IsNullOrWhiteSpace(ghiChu)
+        if (!OrderStatusHelper.IsValidOrderStatus(model.TrangThaiDon))
+        {
+            ModelState.AddModelError(nameof(model.TrangThaiDon), "Trạng thái đơn hàng không hợp lệ.");
+        }
+
+        if (!OrderStatusHelper.IsValidPaymentStatus(model.TrangThaiThanhToan))
+        {
+            ModelState.AddModelError(nameof(model.TrangThaiThanhToan), "Trạng thái thanh toán không hợp lệ.");
+        }
+
+        if (model.TrangThaiDon == 6 && string.IsNullOrWhiteSpace(model.LyDoHuy))
+        {
+            ModelState.AddModelError(
+                nameof(model.LyDoHuy),
+                "Vui lòng nhập lý do hủy khi chuyển đơn hàng sang trạng thái Đã hủy.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            LoadOrderEditSelectLists(model);
+            return View(model);
+        }
+
+        byte oldStatus = order.TrangThaiDon;
+        int? currentAdminId = GetCurrentAdminId();
+
+        order.TrangThaiDon = model.TrangThaiDon;
+        order.TrangThaiThanhToan = model.TrangThaiThanhToan;
+        order.GhiChu = string.IsNullOrWhiteSpace(model.GhiChu)
             ? null
-            : ghiChu.Trim();
+            : model.GhiChu.Trim();
+        order.LyDoHuy = model.TrangThaiDon == 6
+            ? model.LyDoHuy?.Trim()
+            : (string.IsNullOrWhiteSpace(model.LyDoHuy) ? null : model.LyDoHuy.Trim());
         order.NgayCapNhat = DateTime.Now;
 
-        if (oldStatus != trangThaiDon)
+        if (model.TrangThaiDon == 1 && currentAdminId.HasValue)
         {
+            order.NguoiXacNhan = currentAdminId.Value;
+        }
+
+        if (oldStatus != model.TrangThaiDon)
+        {
+            var historyNote = model.TrangThaiDon == 6
+                ? $"Hủy đơn hàng: {order.LyDoHuy}"
+                : (order.GhiChu ?? "Quản trị viên cập nhật trạng thái đơn hàng.");
+
             _context.LichSuTrangThaiDonHangs.Add(
                 new LichSuTrangThaiDonHang
                 {
                     MaDonHang = order.MaDonHang,
                     TrangThaiCu = oldStatus,
-                    TrangThaiMoi = trangThaiDon,
-                    GhiChu = "Quản trị viên cập nhật trạng thái đơn hàng.",
+                    TrangThaiMoi = model.TrangThaiDon,
+                    NguoiThayDoi = currentAdminId,
+                    GhiChu = historyNote,
                     NgayThayDoi = DateTime.Now
                 });
         }
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            ModelState.AddModelError(string.Empty, DbExceptionHelper.GetFriendlyMessage(ex));
+            LoadOrderEditSelectLists(model);
+            return View(model);
+        }
 
         TempData["Success"] = "Cập nhật đơn hàng thành công.";
-
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -183,11 +267,9 @@ public class OrdersController : Controller
         if (order == null)
             return NotFound();
 
-        ViewBag.HasDetails = await _context.Set<ChiTietDonHang>()
-            .AnyAsync(x => x.MaDonHang == id);
-
-        ViewBag.HasHistory = await _context.Set<LichSuTrangThaiDonHang>()
-            .AnyAsync(x => x.MaDonHang == id);
+        var refs = await GetOrderReferencesAsync(id.Value);
+        ViewBag.HasReferences = refs.HasAny;
+        ViewBag.ReferenceReasons = refs.Reasons;
 
         return View(order);
     }
@@ -198,34 +280,64 @@ public class OrdersController : Controller
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         var order = await _context.DonHangs
-            .Include(x => x.ChiTietDonHangs)
-            .Include(x => x.LichSuTrangThaiDonHangs)
-            .Include(x => x.ThanhToans)
-            .Include(x => x.GiaoHang)
-            .Include(x => x.PhieuXuatKho)
             .FirstOrDefaultAsync(x => x.MaDonHang == id);
 
         if (order == null)
             return NotFound();
 
-        // Không xóa đơn hàng đã phát sinh dữ liệu giao dịch.
-        if (order.ChiTietDonHangs.Any() ||
-            order.LichSuTrangThaiDonHangs.Any() ||
-            order.ThanhToans.Any() ||
-            order.GiaoHang != null ||
-            order.PhieuXuatKho != null)
+        var refs = await GetOrderReferencesAsync(id);
+        if (refs.HasAny)
         {
             TempData["Error"] =
-                "Không thể xóa đơn hàng đã phát sinh chi tiết, thanh toán, giao hàng, xuất kho hoặc lịch sử trạng thái.";
+                $"Không thể xóa đơn hàng vì đã phát sinh dữ liệu liên quan: {string.Join(", ", refs.Reasons)}.";
 
             return RedirectToAction(nameof(Delete), new { id });
         }
 
         _context.DonHangs.Remove(order);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(
+                ex,
+                "Không thể xóa đơn hàng do còn dữ liệu giao dịch liên quan.");
+            return RedirectToAction(nameof(Delete), new { id });
+        }
 
         TempData["Success"] = "Xóa đơn hàng thành công.";
-
         return RedirectToAction(nameof(Index));
+    }
+
+    private int? GetCurrentAdminId()
+    {
+        var rawId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(rawId, out var adminId) ? adminId : null;
+    }
+
+    private static void LoadOrderEditSelectLists(OrderEditViewModel model)
+    {
+        model.DanhSachTrangThaiDon = OrderStatusHelper.GetOrderStatusSelectList(model.TrangThaiDon);
+        model.DanhSachTrangThaiThanhToan = OrderStatusHelper.GetPaymentStatusSelectList(model.TrangThaiThanhToan);
+    }
+
+    private async Task<(bool HasAny, List<string> Reasons)> GetOrderReferencesAsync(int orderId)
+    {
+        var reasons = new List<string>();
+
+        if (await _context.ChiTietDonHangs.AnyAsync(x => x.MaDonHang == orderId))
+            reasons.Add("Chi tiết sản phẩm");
+        if (await _context.LichSuTrangThaiDonHangs.AnyAsync(x => x.MaDonHang == orderId))
+            reasons.Add("Lịch sử trạng thái");
+        if (await _context.ThanhToans.AnyAsync(x => x.MaDonHang == orderId))
+            reasons.Add("Giao dịch thanh toán");
+        if (await _context.GiaoHangs.AnyAsync(x => x.MaDonHang == orderId))
+            reasons.Add("Thông tin giao hàng");
+        if (await _context.PhieuXuatKhos.AnyAsync(x => x.MaDonHang == orderId))
+            reasons.Add("Phiếu xuất kho");
+
+        return (reasons.Count > 0, reasons);
     }
 }

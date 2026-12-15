@@ -1,5 +1,4 @@
-﻿@using Microsoft.EntityFrameworkCore
-@model Admin_BanNoiThat_MVC.Models.Entities.SanPham
+﻿@model Admin_BanNoiThat_MVC.Models.Entities.SanPham
 
 @{
     ViewData["Title"] = "Chi tiết sản phẩm";
@@ -44,9 +43,7 @@
             <div class="col-md-6">
                 <small class="text-muted">Nhà cung cấp</small>
                 <div class="fw-semibold">
-                    @(Model.MaNhaCungCapNavigation == null
-                        ? "Không có"
-                        : Model.MaNhaCungCapNavigation.MaNhaCungCap.ToString())
+                    @(Model.MaNhaCungCapNavigation?.TenNhaCungCap ?? "Không có")
                 </div>
             </div>
             <div class="col-md-6">
@@ -118,11 +115,15 @@
                 <div>
                     @if (Model.TrangThai == 1)
                     {
-                        <span class="badge bg-success">Đang kinh doanh</span>
+                        <span class="badge bg-success">Đang bán</span>
+                    }
+                    else if (Model.TrangThai == 2)
+                    {
+                        <span class="badge bg-danger">Ngừng kinh doanh</span>
                     }
                     else
                     {
-                        <span class="badge bg-secondary">Ngừng kinh doanh</span>
+                        <span class="badge bg-secondary">Đang ẩn</span>
                     }
                 </div>
             </div>

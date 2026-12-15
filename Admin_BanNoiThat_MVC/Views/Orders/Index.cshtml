@@ -1,4 +1,4 @@
-﻿
+﻿@using Admin_BanNoiThat_MVC.Helpers
 @model IEnumerable<Admin_BanNoiThat_MVC.Models.Entities.DonHang>
 
 @{
@@ -19,11 +19,17 @@
 
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success">@TempData["Success"]</div>
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger">@TempData["Error"]</div>
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
     }
 
     <div class="row g-3 mb-4">
@@ -35,7 +41,7 @@
         </div>
         <div class="col-md-6">
             <div class="card border-0 shadow-sm p-3">
-                <small class="text-muted">Tổng giá trị đơn hàng (tạm tính)</small>
+                <small class="text-muted">Doanh thu đã thanh toán (không tính đơn hủy)</small>
                 <h3 class="text-success fw-bold mb-0">
                     @(((decimal)ViewBag.TotalRevenue).ToString("N0")) đ
                 </h3>
@@ -52,22 +58,26 @@
                            placeholder="Tìm mã đơn, tên hoặc số điện thoại người nhận..." />
                 </div>
                 <div class="col-lg-2">
-                    <input name="status" value="@ViewBag.Status"
-                           type="number" min="0" max="255"
-                           class="form-control" placeholder="Mã trạng thái đơn" />
+                    <select name="status"
+                            class="form-select"
+                            asp-items="@(ViewBag.OrderStatuses as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)">
+                        <option value="">Tất cả trạng thái đơn</option>
+                    </select>
                 </div>
                 <div class="col-lg-2">
-                    <input name="paymentStatus" value="@ViewBag.PaymentStatus"
-                           type="number" min="0" max="255"
-                           class="form-control" placeholder="Mã thanh toán" />
+                    <select name="paymentStatus"
+                            class="form-select"
+                            asp-items="@(ViewBag.PaymentStatuses as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)">
+                        <option value="">Tất cả thanh toán</option>
+                    </select>
                 </div>
                 <div class="col-lg-2">
                     <input name="fromDate" value="@ViewBag.FromDate"
-                           type="date" class="form-control" />
+                           type="date" class="form-control" title="Từ ngày" />
                 </div>
                 <div class="col-lg-2">
                     <input name="toDate" value="@ViewBag.ToDate"
-                           type="date" class="form-control" />
+                           type="date" class="form-control" title="Đến ngày" />
                 </div>
                 <div class="col-12 d-flex justify-content-end gap-2 mt-2">
                     <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
@@ -106,13 +116,13 @@
                                     @item.TongTien.ToString("N0") đ
                                 </td>
                                 <td>
-                                    <span class="badge bg-primary">
-                                        Mã @item.TrangThaiDon
+                                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(item.TrangThaiDon)">
+                                        @OrderStatusHelper.GetOrderStatusText(item.TrangThaiDon)
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="badge bg-info text-dark">
-                                        Mã @item.TrangThaiThanhToan
+                                    <span class="badge @OrderStatusHelper.GetPaymentStatusBadgeClass(item.TrangThaiThanhToan)">
+                                        @OrderStatusHelper.GetPaymentStatusText(item.TrangThaiThanhToan)
                                     </span>
                                 </td>
                                 <td class="text-center text-nowrap">

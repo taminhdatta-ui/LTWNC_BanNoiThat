@@ -1,4 +1,4 @@
-﻿@model Admin_BanNoiThat_MVC.Models.Entities.DonHang
+﻿@model Admin_BanNoiThat_MVC.ViewModels.Orders.OrderEditViewModel
 
 @{
     ViewData["Title"] = "Cập nhật đơn hàng";
@@ -39,33 +39,37 @@
         <hr />
 
         <form asp-action="Edit" asp-route-id="@Model.MaDonHang" method="post">
-            @Html.AntiForgeryToken()
+            <input asp-for="MaDonHang" type="hidden" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Mã trạng thái đơn hàng</label>
-                    <input type="number" name="trangThaiDon"
-                           class="form-control" min="0" max="255"
-                           value="@Model.TrangThaiDon" required />
-                    <small class="text-muted">
-                        Nhập mã trạng thái theo quy định của cơ sở dữ liệu.
-                    </small>
+                    <label asp-for="TrangThaiDon" class="form-label fw-semibold"></label>
+                    <select asp-for="TrangThaiDon"
+                            asp-items="Model.DanhSachTrangThaiDon"
+                            class="form-select"></select>
+                    <span asp-validation-for="TrangThaiDon" class="text-danger small"></span>
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold">Mã trạng thái thanh toán</label>
-                    <input type="number" name="trangThaiThanhToan"
-                           class="form-control" min="0" max="255"
-                           value="@Model.TrangThaiThanhToan" required />
-                    <small class="text-muted">
-                        Nhập mã trạng thái thanh toán theo quy định của cơ sở dữ liệu.
-                    </small>
+                    <label asp-for="TrangThaiThanhToan" class="form-label fw-semibold"></label>
+                    <select asp-for="TrangThaiThanhToan"
+                            asp-items="Model.DanhSachTrangThaiThanhToan"
+                            class="form-select"></select>
+                    <span asp-validation-for="TrangThaiThanhToan" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12" id="cancelReasonGroup">
+                    <label asp-for="LyDoHuy" class="form-label fw-semibold"></label>
+                    <input asp-for="LyDoHuy" class="form-control" maxlength="500"
+                           placeholder="Nhập lý do hủy nếu chuyển sang trạng thái Đã hủy..." />
+                    <span asp-validation-for="LyDoHuy" class="text-danger small"></span>
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label fw-semibold">Ghi chú</label>
-                    <textarea name="ghiChu" class="form-control" rows="4"
-                              maxlength="500">@Model.GhiChu</textarea>
+                    <label asp-for="GhiChu" class="form-label fw-semibold"></label>
+                    <textarea asp-for="GhiChu" class="form-control" rows="4" maxlength="500"></textarea>
+                    <span asp-validation-for="GhiChu" class="text-danger small"></span>
                 </div>
             </div>
 
@@ -81,3 +85,27 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const statusSelect = document.getElementById("TrangThaiDon");
+            const cancelInput = document.getElementById("LyDoHuy");
+            const cancelGroup = document.getElementById("cancelReasonGroup");
+
+            function syncCancelReasonState() {
+                const isCancelled = statusSelect && statusSelect.value === "6";
+                if (cancelGroup) {
+                    cancelGroup.style.display = isCancelled ? "" : "none";
+                }
+                if (cancelInput) {
+                    cancelInput.required = isCancelled;
+                }
+            }
+
+            statusSelect?.addEventListener("change", syncCancelReasonState);
+            syncCancelReasonState();
+        })();
+    </script>
+}

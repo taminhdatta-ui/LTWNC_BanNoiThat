@@ -1,4 +1,5 @@
-﻿@model Admin_BanNoiThat_MVC.Models.Entities.DonHang
+﻿@using Admin_BanNoiThat_MVC.Helpers
+@model Admin_BanNoiThat_MVC.Models.Entities.DonHang
 
 @{
     ViewData["Title"] = "Chi tiết đơn hàng";
@@ -20,7 +21,10 @@
 
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success">@TempData["Success"]</div>
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
     }
 
     <div class="card border-0 shadow-sm p-4 mb-3">
@@ -55,13 +59,35 @@
                 <div class="fw-semibold">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm:ss")</div>
             </div>
             <div class="col-md-6">
-                <small class="text-muted">Trạng thái đơn (mã)</small>
-                <div><span class="badge bg-primary">@Model.TrangThaiDon</span></div>
+                <small class="text-muted">Trạng thái đơn hàng</small>
+                <div>
+                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(Model.TrangThaiDon)">
+                        @OrderStatusHelper.GetOrderStatusText(Model.TrangThaiDon)
+                    </span>
+                </div>
             </div>
             <div class="col-md-6">
-                <small class="text-muted">Trạng thái thanh toán (mã)</small>
-                <div><span class="badge bg-info text-dark">@Model.TrangThaiThanhToan</span></div>
+                <small class="text-muted">Trạng thái thanh toán</small>
+                <div>
+                    <span class="badge @OrderStatusHelper.GetPaymentStatusBadgeClass(Model.TrangThaiThanhToan)">
+                        @OrderStatusHelper.GetPaymentStatusText(Model.TrangThaiThanhToan)
+                    </span>
+                </div>
             </div>
+            @if (Model.NguoiXacNhanNavigation != null)
+            {
+                <div class="col-md-6">
+                    <small class="text-muted">Người xác nhận</small>
+                    <div class="fw-semibold">@Model.NguoiXacNhanNavigation.HoTen</div>
+                </div>
+            }
+            @if (Model.MaKhuyenMaiNavigation != null)
+            {
+                <div class="col-md-6">
+                    <small class="text-muted">Mã khuyến mãi</small>
+                    <div class="fw-semibold">@Model.MaKhuyenMaiNavigation.MaCode</div>
+                </div>
+            }
             @if (!string.IsNullOrWhiteSpace(Model.GhiChu))
             {
                 <div class="col-12">
@@ -73,7 +99,7 @@
             {
                 <div class="col-12">
                     <small class="text-muted">Lý do hủy</small>
-                    <div class="text-danger">@Model.LyDoHuy</div>
+                    <div class="text-danger fw-semibold">@Model.LyDoHuy</div>
                 </div>
             }
         </div>
@@ -149,7 +175,7 @@
                         <th>Thời gian</th>
                         <th>Trạng thái cũ</th>
                         <th>Trạng thái mới</th>
-                        <th>Người thay đổi (mã)</th>
+                        <th>Người thay đổi</th>
                         <th>Ghi chú</th>
                     </tr>
                 </thead>
@@ -159,9 +185,24 @@
                     {
                         <tr>
                             <td>@history.NgayThayDoi.ToString("dd/MM/yyyy HH:mm:ss")</td>
-                            <td>@(history.TrangThaiCu?.ToString() ?? "—")</td>
-                            <td>@history.TrangThaiMoi</td>
-                            <td>@(history.NguoiThayDoi?.ToString() ?? "Hệ thống")</td>
+                            <td>
+                                @if (history.TrangThaiCu.HasValue)
+                                {
+                                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(history.TrangThaiCu.Value)">
+                                        @OrderStatusHelper.GetOrderStatusText(history.TrangThaiCu.Value)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(history.TrangThaiMoi)">
+                                    @OrderStatusHelper.GetOrderStatusText(history.TrangThaiMoi)
+                                </span>
+                            </td>
+                            <td>@(history.NguoiThayDoiNavigation?.HoTen ?? (history.NguoiThayDoi.HasValue ? $"#{history.NguoiThayDoi}" : "Hệ thống"))</td>
                             <td>@(history.GhiChu ?? "—")</td>
                         </tr>
                     }

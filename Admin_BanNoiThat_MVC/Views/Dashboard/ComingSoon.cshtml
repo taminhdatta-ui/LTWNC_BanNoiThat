@@ -1,0 +1,21 @@
+@{
+    var featureName = ViewBag.FeatureName as string ?? "Chức năng mở rộng";
+    ViewData["Title"] = featureName;
+}
+
+<div class="container-fluid py-4">
+    <div class="card border-0 shadow-sm p-5 text-center mx-auto" style="max-width: 620px;">
+        <div class="mb-3" style="font-size: 48px; color: #07836a;">
+            <i class="bi bi-tools"></i>
+        </div>
+        <h3 class="fw-bold mb-2">@featureName</h3>
+        <p class="text-muted mb-4">
+            Chức năng này đang được lên kế hoạch và phát triển trong giai đoạn tiếp theo của hệ thống quản trị Furniturio.
+        </p>
+        <div>
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-success">
+                <i class="bi bi-arrow-left me-1"></i> Quay về Dashboard
+            </a>
+        </div>
+    </div>
+</div>

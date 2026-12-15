@@ -44,8 +44,10 @@
                 </div>
 
                 <div class="col-md-6">
-                    <small class="text-muted">Mã vai trò</small>
-                    <div class="fw-semibold">@Model.MaVaiTro</div>
+                    <small class="text-muted">Vai trò</small>
+                    <div class="fw-semibold">
+                        @(Model.MaVaiTroNavigation?.MoTa ?? Model.MaVaiTroNavigation?.TenVaiTro ?? $"Vai trò {Model.MaVaiTro}")
+                    </div>
                 </div>
 
                 <div class="col-md-6">
