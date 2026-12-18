@@ -1,0 +1,128 @@
+@model AdminDashboardVm
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Báo cáo & Thống kê";
+    ViewBag.AdminNav = "reports";
+    int codCount = ViewBag.CodCount ?? 0;
+    int onlineCount = ViewBag.OnlineCount ?? 0;
+    int totalPay = Math.Max(1, codCount + onlineCount);
+    int onlinePct = (int)Math.Round(onlineCount * 100.0 / totalPay);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Báo cáo &amp; Thống kê</h2>
+        <div class="text-muted small">Theo dõi hiệu quả kinh doanh và xu hướng mua sắm tại Furniturio.</div>
+    </div>
+    <a asp-action="ExportOrdersCsv" class="fn-btn-emerald btn-sm py-2 px-3"><i class="bi bi-download"></i> Xuất báo cáo CSV</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Tổng doanh thu</div><div class="fn-kpi-value">@Model.TotalRevenue.ToString("N0")đ</div></div><div class="fn-kpi-icon"><i class="bi bi-wallet2"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Tổng đơn hàng</div><div class="fn-kpi-value">@Model.TotalOrders</div></div><div class="fn-kpi-icon"><i class="bi bi-bag"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Giá trị đơn trung bình</div><div class="fn-kpi-value">@(((decimal)ViewBag.AvgOrderValue).ToString("N0"))đ</div></div><div class="fn-kpi-icon"><i class="bi bi-receipt"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Tỷ lệ hoàn thành</div><div class="fn-kpi-value">@ViewBag.CompletionRate%</div></div><div class="fn-kpi-icon"><i class="bi bi-check-circle"></i></div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="fn-card h-100">
+            <h6 class="fw-bold mb-3">Doanh thu theo thời gian (7 ngày qua)</h6>
+            <canvas id="repChart" height="110"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="fn-card h-100">
+            <h6 class="fw-bold mb-3">Thống kê đơn hàng</h6>
+            <div style="max-width:190px;" class="mx-auto mb-3"><canvas id="repDonut"></canvas></div>
+            @foreach (var kv in Model.StatusDistribution)
+            {
+                <div class="d-flex justify-content-between small py-1"><span>@kv.Key</span><strong>@kv.Value</strong></div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="fn-card h-100">
+            <h6 class="fw-bold mb-3">Sản phẩm bán chạy</h6>
+            @foreach (var tp in Model.TopProducts)
+            {
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom small">
+                    <div>
+                        <div class="fw-bold">@tp.TenSanPham</div>
+                        <div class="text-muted">@tp.TenDanhMuc</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold" style="color:#006436;">@tp.DoanhThu.ToString("N0")đ</div>
+                        <div class="text-muted">@tp.SoLuongBan sản phẩm</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="fn-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0">Phương thức thanh toán</h6>
+                <span class="small text-muted">@totalPay đơn</span>
+            </div>
+            <div class="progress mb-2" style="height:12px;">
+                <div class="progress-bar bg-success" style="width:@onlinePct%"></div>
+                <div class="progress-bar bg-success bg-opacity-25" style="width:@(100-onlinePct)%"></div>
+            </div>
+            <div class="d-flex justify-content-between small">
+                <span>● Trực tuyến (Online): <strong>@onlineCount đơn (@onlinePct%)</strong></span>
+                <span>● COD: <strong>@codCount đơn (@(100 - onlinePct)%)</strong></span>
+            </div>
+        </div>
+
+        <div class="fn-card">
+            <h6 class="fw-bold mb-3">Doanh thu theo danh mục</h6>
+            @foreach (var cr in Model.CategoryRevenues)
+            {
+                <div class="mb-2 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-medium">@cr.TenDanhMuc</span>
+                        <span><strong>@cr.DoanhThu.ToString("N0")đ</strong> (@cr.Percentage%)</span>
+                    </div>
+                    <div class="progress" style="height:7px;">
+                        <div class="progress-bar bg-success" style="width:@cr.Percentage%"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+new Chart(document.getElementById('repChart'), {
+    type: 'line',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueSeries.Select(r => r.Label))),
+        datasets: [{
+            label: 'Doanh thu',
+            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueSeries.Select(r => r.Revenue))),
+            borderColor: '#006436',
+            backgroundColor: 'rgba(0,100,54,0.12)',
+            fill: true,
+            tension: 0.3
+        }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+new Chart(document.getElementById('repDonut'), {
+    type: 'doughnut',
+    data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusDistribution.Keys)),
+        datasets: [{
+            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusDistribution.Values)),
+            backgroundColor: ['#006436', '#267b60', '#f6b800', '#cbd5e1']
+        }]
+    },
+    options: { plugins: { legend: { display: false } }, cutout: '70%' }
+});
+</script>
+}

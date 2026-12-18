@@ -1,0 +1,26 @@
+@Furniturio_Kho_API_HostAddress = http://localhost:5134
+
+### 1. Đăng nhập Nhân viên kho để lấy JWT Token
+POST {{Furniturio_Kho_API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "kho1@noithat.vn",
+  "password": "123456"
+}
+
+### 2. Lấy tổng quan kho (gửi kèm Authorization: Bearer <token>)
+GET {{Furniturio_Kho_API_HostAddress}}/api/warehouse/dashboard
+Accept: application/json
+
+### 3. Lấy danh sách đơn hàng cần xử lý
+GET {{Furniturio_Kho_API_HostAddress}}/api/warehouse/orders?status=pending
+Accept: application/json
+
+### 4. Lấy tồn kho
+GET {{Furniturio_Kho_API_HostAddress}}/api/warehouse/inventory
+Accept: application/json
+
+### 5. Lấy lịch sử xuất nhập kho
+GET {{Furniturio_Kho_API_HostAddress}}/api/warehouse/history
+Accept: application/json

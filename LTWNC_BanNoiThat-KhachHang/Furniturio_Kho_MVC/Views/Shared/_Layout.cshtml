@@ -1,0 +1,148 @@
+@{
+    var active = ViewBag.WarehouseNav as string ?? "index";
+    var roleName = "Nhân viên kho";
+    var fullName = User.Identity?.Name ?? "Nhân viên kho";
+    var initials = string.Concat(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(s => char.ToUpperInvariant(s[0])));
+    if (string.IsNullOrEmpty(initials)) initials = "NV";
+
+    int pendingBadge = ViewBag.PendingOrderBadge is int pb ? pb : 0;
+    int lowStockBadge = ViewBag.LowStockBadge is int lb ? lb : 0;
+    int defectBadge = ViewBag.DefectBadge is int db ? db : 0;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Furniturio Kho</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/furniturio.css" asp-append-version="true" />
+</head>
+<body>
+<div class="fn-admin-shell">
+    <div class="fn-sidebar-backdrop" onclick="document.body.classList.remove('fn-sidebar-open')"></div>
+
+    <aside class="fn-admin-sidebar">
+        <a asp-controller="Warehouse" asp-action="Index" class="fn-admin-brand text-white">
+            <div class="fn-admin-brand-icon"><i class="bi bi-boxes"></i></div>
+            <div>
+                <div class="fs-5 fw-semibold" style="line-height:1.1;letter-spacing:-0.6px;">furniturio</div>
+                <div style="font-size:9px;letter-spacing:2px;color:#afccc2;">QUẢN LÝ KHO</div>
+            </div>
+        </a>
+
+        <div class="fn-admin-group">Tổng quan</div>
+        <a asp-controller="Warehouse" asp-action="Index" class="fn-admin-link @(active == "index" ? "active" : "")">
+            <span><i class="bi bi-grid me-2"></i>Tổng quan kho</span>
+        </a>
+
+        <div class="fn-admin-group">Xử lý đơn</div>
+        <a asp-controller="Warehouse" asp-action="Orders" class="fn-admin-link @(active == "orders" ? "active" : "")">
+            <span><i class="bi bi-clipboard-check me-2"></i>Đơn hàng cần xử lý</span>
+            @if (pendingBadge > 0)
+            {
+                <span class="badge bg-warning text-dark rounded-pill">@pendingBadge</span>
+            }
+        </a>
+
+        <div class="fn-admin-group">Quản lý kho</div>
+        <a asp-controller="Warehouse" asp-action="Inventory" class="fn-admin-link @(active == "inventory" ? "active" : "")">
+            <span><i class="bi bi-box-seam me-2"></i>Tồn kho</span>
+            @if (lowStockBadge > 0)
+            {
+                <span class="badge bg-white bg-opacity-10 text-warning rounded-pill">@lowStockBadge</span>
+            }
+        </a>
+        <a asp-controller="Warehouse" asp-action="Imports" class="fn-admin-link @(active == "imports" ? "active" : "")">
+            <span><i class="bi bi-box-arrow-in-down me-2"></i>Nhập kho</span>
+        </a>
+        <a asp-controller="Warehouse" asp-action="Exports" class="fn-admin-link @(active == "exports" ? "active" : "")">
+            <span><i class="bi bi-box-arrow-up me-2"></i>Xuất kho</span>
+        </a>
+        <a asp-controller="Warehouse" asp-action="Stocktake" class="fn-admin-link @(active == "stocktake" ? "active" : "")">
+            <span><i class="bi bi-check2-square me-2"></i>Kiểm kê kho</span>
+        </a>
+
+        <div class="fn-admin-group">Theo dõi</div>
+        <a asp-controller="Warehouse" asp-action="Defects" class="fn-admin-link @(active == "defects" ? "active" : "")">
+            <span><i class="bi bi-exclamation-octagon me-2"></i>Hàng lỗi / hỏng</span>
+            @if (defectBadge > 0)
+            {
+                <span class="badge bg-danger text-white rounded-pill">@defectBadge</span>
+            }
+        </a>
+        <a asp-controller="Warehouse" asp-action="History" class="fn-admin-link @(active == "history" ? "active" : "")">
+            <span><i class="bi bi-clock-history me-2"></i>Lịch sử xuất nhập</span>
+        </a>
+
+        <div class="fn-tip-box">
+            <strong><i class="bi bi-lightbulb me-1"></i>Mẹo hôm nay</strong>
+            Kiểm tra tồn khả dụng trước khi xác nhận đóng gói &amp; bàn giao vận chuyển.
+        </div>
+
+        <div class="mt-auto pt-3 border-top border-light border-opacity-10">
+            <a asp-controller="Warehouse" asp-action="Profile" class="fn-admin-link @(active == "profile" ? "active" : "")">
+                <span><i class="bi bi-person-badge me-2"></i>Hồ sơ nhân viên</span>
+            </a>
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                <button type="submit" class="fn-admin-link w-100 border-0 bg-transparent text-start">
+                    <span><i class="bi bi-box-arrow-right me-2"></i>Đăng xuất</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="fn-admin-main">
+        <header class="fn-admin-topbar">
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="fn-mobile-toggle" onclick="document.body.classList.toggle('fn-sidebar-open')" aria-label="Mở menu">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="small text-muted">
+                    <a asp-controller="Warehouse" asp-action="Index" class="text-muted text-decoration-none">
+                        <i class="bi bi-house me-1"></i> Kho Furniturio
+                    </a>
+                    <span class="mx-1">›</span>
+                    <span class="text-dark fw-semibold">@ViewData["Title"]</span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a asp-controller="Warehouse" asp-action="Profile" class="d-flex align-items-center gap-2 text-decoration-none text-dark" title="Cập nhật hồ sơ">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold small"
+                         style="width:36px;height:36px;background:#d8f3de;color:#006436;">@initials</div>
+                    <div style="line-height:1.2;">
+                        <div class="fw-semibold small">@fullName</div>
+                        <div class="text-muted" style="font-size:11.5px;">@roleName · Hồ sơ</div>
+                    </div>
+                </a>
+            </div>
+        </header>
+
+        <div class="fn-admin-content">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show rounded-3 border-0 shadow-sm mb-3 no-print">
+                    <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show rounded-3 border-0 shadow-sm mb-3 no-print">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @RenderBody()
+        </div>
+    </div>
+</div>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

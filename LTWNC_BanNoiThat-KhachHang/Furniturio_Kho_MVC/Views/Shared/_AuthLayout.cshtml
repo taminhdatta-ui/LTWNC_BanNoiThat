@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Furniturio Kho</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/furniturio.css" asp-append-version="true" />
+</head>
+<body>
+<header class="fn-navbar">
+    <div class="fn-nav-inner">
+        <a class="fn-brand" asp-controller="Warehouse" asp-action="Index">Furnitur<span>io.</span> <small class="fs-6 fw-normal text-muted">Kho vận</small></a>
+        <span class="fn-role-pill"><i class="bi bi-boxes me-1"></i>Cổng nhân viên kho</span>
+    </div>
+</header>
+<main role="main">
+    @RenderBody()
+</main>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<partial name="_ValidationScriptsPartial" />
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,109 @@
+@model WarehouseStocktakeVm
+@{
+    ViewData["Title"] = "Kiểm kê kho";
+    ViewBag.WarehouseNav = "stocktake";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Kiểm kê kho</h2>
+        <div class="text-muted small">@Model.WarehouseName · Đối chiếu tồn kho thực tế và ghi nhận chênh lệch kiểm kê</div>
+    </div>
+    <a asp-action="History" asp-route-type="ADJUST" class="btn btn-outline-success btn-sm rounded-3 fw-semibold">
+        <i class="bi bi-clock-history me-1"></i>Nhật ký điều chỉnh
+    </a>
+</div>
+
+<div class="fn-card mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Tìm sản phẩm kiểm kê</label>
+            <input name="search" value="@Model.Search" class="form-control rounded-3" placeholder="Mã SKU hoặc tên sản phẩm..." />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Danh mục</label>
+            <select name="categoryId" class="form-select rounded-3">
+                <option value="">Tất cả danh mục</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.MaDanhMuc" selected="@(Model.CategoryId == c.MaDanhMuc)">@c.TenDanhMuc</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="fn-btn-emerald flex-grow-1 py-2">Lọc</button>
+            <a asp-action="Stocktake" class="btn btn-outline-secondary rounded-3">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<div class="fn-card p-0 overflow-hidden">
+    <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0">Bảng kiểm kê — Đợt tháng @DateTime.Now.Month/@DateTime.Now.Year</h5>
+        <span class="small text-muted">@Model.Items.Count mặt hàng</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4">Mã SKU</th>
+                    <th>Sản phẩm</th>
+                    <th>Danh mục</th>
+                    <th>Vị trí kho</th>
+                    <th class="text-center">Hệ thống</th>
+                    <th class="text-center">Giữ chỗ</th>
+                    <th class="text-center">Chênh lệch</th>
+                    <th class="pe-4 text-end">Thực tế &amp; Lưu kiểm kê</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var tk in Model.Items)
+                {
+                    var p = tk.SanPham;
+                    var img = p?.HinhAnhs.FirstOrDefault(h => h.LaAnhChinh)?.DuongDanAnh
+                              ?? $"/images/products/{p?.MaSKU ?? "SF-001"}.jpg";
+                    <tr>
+                        <td class="ps-4 fw-bold text-muted">@p?.MaSKU</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <img src="@img" alt="" class="rounded-3 border" style="width:40px;height:40px;object-fit:cover;" />
+                                <div class="fw-bold">@p?.TenSanPham</div>
+                            </div>
+                        </td>
+                        <td>@p?.DanhMuc?.TenDanhMuc</td>
+                        <td>@tk.Kho?.TenKho</td>
+                        <td class="text-center fw-bold" id="sys-@tk.MaSanPham">@tk.SoLuongTon</td>
+                        <td class="text-center text-muted">@tk.SoLuongGiuCho</td>
+                        <td class="text-center fw-bold" id="diff-@tk.MaSanPham">0</td>
+                        <td class="pe-4 text-end">
+                            <form asp-action="AdjustStock" method="post" class="d-inline-flex gap-2 align-items-center">
+                                <input type="hidden" name="maKho" value="@tk.MaKho" />
+                                <input type="hidden" name="maSanPham" value="@tk.MaSanPham" />
+                                <input type="hidden" name="returnAction" value="Stocktake" />
+                                <input type="number" name="newQuantity" value="@tk.SoLuongTon" min="@tk.SoLuongGiuCho"
+                                       class="form-control form-control-sm text-center fw-semibold" style="width:82px;"
+                                       oninput="updateDiff(@tk.MaSanPham, @tk.SoLuongTon, this.value)" />
+                                <input type="text" name="ghiChu" class="form-control form-control-sm" style="width:170px;"
+                                       placeholder="Ghi chú kiểm kê..." />
+                                <button type="submit" class="fn-btn-emerald btn-sm py-1 px-3" style="font-size:12.5px;">Lưu</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function updateDiff(id, sysQty, actualVal) {
+    var actual = parseInt(actualVal, 10);
+    var el = document.getElementById('diff-' + id);
+    if (!el || isNaN(actual)) return;
+    var diff = actual - sysQty;
+    el.textContent = (diff > 0 ? '+' : '') + diff;
+    el.className = 'text-center fw-bold ' + (diff > 0 ? 'text-success' : diff < 0 ? 'text-danger' : '');
+}
+</script>
+}

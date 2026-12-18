@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "Thiết kế nội thất";
+}
+<div class="container py-5" style="max-width:1100px;">
+    <div class="row align-items-center g-5">
+        <div class="col-lg-6">
+            <span class="badge-pill badge-success mb-3">DỊCH VỤ TƯ VẤN KHÔNG GIAN</span>
+            <h1 class="fw-bold mb-3" style="color:var(--f-emerald-900);font-size:40px;">Thiết kế nội thất tối giản &amp; bền vững</h1>
+            <p class="text-muted fs-5 mb-4">Đội ngũ kiến trúc sư Furniturio đồng hành từ bản vẽ 3D đến lắp đặt hoàn thiện cho căn hộ, nhà phố và văn phòng.</p>
+            <div class="d-flex gap-3">
+                <a asp-controller="Products" asp-action="Index" class="fn-btn-emerald">Khám phá bộ sưu tập</a>
+                <button type="button" onclick="document.getElementById('fn-chat-box').classList.add('open')" class="btn btn-outline-success rounded-3 px-4">Nhắn tư vấn ngay</button>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <img src="/images/site/bedroom-feature.png" alt="Thiết kế nội thất" class="img-fluid rounded-4 shadow" />
+        </div>
+    </div>
+</div>

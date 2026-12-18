@@ -1,0 +1,14 @@
+@{
+    ViewData["Title"] = "Chưa kết nối API";
+    ViewBag.WarehouseNav = "index";
+}
+
+<div class="fn-card text-center py-5 mx-auto" style="max-width:600px;">
+    <i class="bi bi-plug fs-1 text-warning"></i>
+    <h4 class="fw-bold mt-3">Không kết nối được tới Furniturio_Kho_API</h4>
+    <p class="text-muted small mb-4">
+        Ứng dụng <strong>Furniturio_Kho_MVC</strong> hoạt động qua RESTful API tại <code>http://localhost:5134</code>.
+        Hãy đảm bảo bạn đã chạy đồng thời cả project <strong>Furniturio_Kho_API</strong> trong Visual Studio (Configure Startup Projects → Multiple startup projects).
+    </p>
+    <a asp-action="Index" class="fn-btn-emerald">Thử kết nối lại</a>
+</div>

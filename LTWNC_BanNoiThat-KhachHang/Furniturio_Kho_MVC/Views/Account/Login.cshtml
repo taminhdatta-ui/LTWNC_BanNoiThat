@@ -1,0 +1,135 @@
+@model LoginVm
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Đăng nhập cổng kho";
+}
+
+<section class="fn-auth-bg">
+    <div class="container" style="max-width:1240px;">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <div class="fw-bold mb-2" style="color:#008840;font-size:18px;">— FURNITURIO KHO VẬN</div>
+                <h1 class="fw-bold mb-3" style="color:#00623a;font-size:clamp(30px,3.6vw,44px);line-height:1.2;">
+                    Hệ thống quản lý kho<br />nội thất tập trung
+                </h1>
+                <p class="text-dark opacity-75 fs-6 mb-4">
+                    Theo dõi tồn kho thời gian thực, xử lý đơn hàng chuẩn bị xuất kho, nhập hàng từ nhà cung cấp, kiểm kê định kỳ và xử lý hàng lỗi / hỏng.
+                </p>
+
+                <div class="row align-items-center g-4 mt-2">
+                    <div class="col-sm-7">
+                        <img src="/images/site/auth-chair.png" alt="Furniturio" class="img-fluid rounded-4" />
+                    </div>
+                    <div class="col-sm-5 d-flex flex-column gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px;background:#d8f3de;color:#006436;font-size:22px;">
+                                <i class="bi bi-clipboard-check"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold small">Chuẩn bị &amp; Xuất kho</div>
+                                <div class="text-muted" style="font-size:12.5px;">Đóng gói đúng đơn</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px;background:#d8f3de;color:#006436;font-size:22px;">
+                                <i class="bi bi-boxes"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold small">Kiểm kê chính xác</div>
+                                <div class="text-muted" style="font-size:12.5px;">Cảnh báo tồn thấp</div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px;background:#d8f3de;color:#006436;font-size:22px;">
+                                <i class="bi bi-clock-history"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold small">Nhật ký minh bạch</div>
+                                <div class="text-muted" style="font-size:12.5px;">Theo dõi xuất nhập 24/7</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="fn-auth-card mx-auto" style="max-width:490px;">
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <div class="rounded-4 d-flex align-items-center justify-content-center" style="width:58px;height:58px;background:#d8f3de;color:#006436;font-size:26px;">
+                            <i class="bi bi-person-badge"></i>
+                        </div>
+                        <div>
+                            <h2 class="fw-bold mb-0">Đăng nhập kho</h2>
+                            <div class="text-muted">Dành cho Nhân viên kho</div>
+                        </div>
+                    </div>
+
+                    <form asp-action="Login" method="post">
+                        <input type="hidden" asp-for="ReturnUrl" />
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small rounded-3"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="Email" class="form-label fw-semibold">Email</label>
+                            <div class="fn-input-icon">
+                                <i class="bi bi-envelope lead-icon"></i>
+                                <input asp-for="Email" id="login-email" class="form-control" placeholder="Nhập email nhân viên kho" />
+                            </div>
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Password" class="form-label fw-semibold">Mật khẩu</label>
+                            <div class="fn-input-icon position-relative">
+                                <i class="bi bi-lock lead-icon"></i>
+                                <input asp-for="Password" id="login-password" type="password" class="form-control pe-5" placeholder="Nhập mật khẩu" />
+                                <button type="button" onclick="togglePass()" class="btn btn-sm position-absolute end-0 top-50 translate-middle-y me-2 text-muted">
+                                    <i id="pass-eye" class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <div class="form-check">
+                                <input asp-for="RememberMe" class="form-check-input" />
+                                <label asp-for="RememberMe" class="form-check-label small">Ghi nhớ đăng nhập</label>
+                            </div>
+                            <span class="small fw-semibold" style="color:#008840;">Cổng nội bộ</span>
+                        </div>
+
+                        <button type="submit" class="fn-btn-emerald w-100 py-3">Đăng nhập vào kho</button>
+                    </form>
+
+                    <div class="mt-4 pt-3 border-top">
+                        <div class="small text-muted fw-semibold mb-2">Tài khoản dùng thử (mật khẩu: <code>123456</code>):</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" onclick="fillLogin('kho1@noithat.vn')" class="btn btn-sm btn-outline-primary rounded-pill">
+                                <i class="bi bi-boxes me-1"></i>Nhân viên kho
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+function fillLogin(email) {
+    document.getElementById('login-email').value = email;
+    document.getElementById('login-password').value = '123456';
+}
+function togglePass() {
+    var input = document.getElementById('login-password');
+    var eye = document.getElementById('pass-eye');
+    if (input.type === 'password') {
+        input.type = 'text';
+        eye.className = 'bi bi-eye-slash';
+    } else {
+        input.type = 'password';
+        eye.className = 'bi bi-eye';
+    }
+}
+</script>
+}

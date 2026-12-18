@@ -1,0 +1,67 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Khuyến mãi & Đánh giá";
+    ViewBag.AdminNav = "promotions";
+    var promos = ViewBag.Promos as List<KhuyenMai> ?? new();
+    var reviews = ViewBag.Reviews as List<DanhGia> ?? new();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Khuyến mãi &amp; Đánh giá sản phẩm</h2>
+        <div class="text-muted small">Quản lý mã giảm giá và kiểm duyệt nhận xét của khách hàng</div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="fn-card h-100">
+            <h5 class="fw-bold mb-3">Mã khuyến mãi</h5>
+            <form asp-action="CreatePromo" method="post" class="row g-2 mb-4 pb-3 border-bottom">
+                <div class="col-4"><input name="maCode" class="form-control form-control-sm" placeholder="Mã (vd: SALE20)" required /></div>
+                <div class="col-4">
+                    <select name="loaiGiam" class="form-select form-select-sm"><option value="PERCENT">Phần trăm (%)</option><option value="AMOUNT">Số tiền (đ)</option></select>
+                </div>
+                <div class="col-4"><input name="giaTriGiam" type="number" class="form-control form-control-sm" placeholder="Giá trị" required /></div>
+                <div class="col-4"><input name="donToiThieu" type="number" class="form-control form-control-sm" placeholder="Đơn tối thiểu" value="1000000" /></div>
+                <div class="col-4"><input name="giamToiDa" type="number" class="form-control form-control-sm" placeholder="Giảm tối đa" /></div>
+                <div class="col-4"><input name="ngayKetThuc" type="date" class="form-control form-control-sm" value="@DateTime.Today.AddMonths(3).ToString("yyyy-MM-dd")" required /></div>
+                <div class="col-8"><input name="moTa" class="form-control form-control-sm" placeholder="Mô tả chương trình..." /></div>
+                <div class="col-4"><button type="submit" class="fn-btn-emerald btn-sm w-100">+ Tạo mã</button></div>
+            </form>
+
+            @foreach (var km in promos)
+            {
+                <div class="p-3 rounded-3 border mb-2 d-flex justify-content-between align-items-center small">
+                    <div>
+                        <strong style="color:#006436;">@km.MaCode</strong> · @km.MoTa
+                        <div class="text-muted">Đã dùng: @km.DaSuDung / @(km.GioiHanSuDung?.ToString() ?? "∞") · Hết hạn: @km.NgayKetThuc.ToString("dd/MM/yyyy")</div>
+                    </div>
+                    <span class="badge-pill @(km.HoatDong ? "badge-success" : "badge-muted")">@(km.HoatDong ? "Hoạt động" : "Tắt")</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="fn-card h-100">
+            <h5 class="fw-bold mb-3">Quản lý đánh giá sản phẩm</h5>
+            @foreach (var rv in reviews)
+            {
+                <div class="p-3 rounded-3 border mb-2 d-flex justify-content-between align-items-start gap-2 small">
+                    <div>
+                        <strong>@rv.SanPham?.TenSanPham</strong> — <span class="text-muted">@rv.KhachHang?.NguoiDung?.HoTen</span>
+                        <div style="color:#d7b72c;">@string.Concat(Enumerable.Repeat("★", rv.SoSao))</div>
+                        <div>@rv.BinhLuan</div>
+                    </div>
+                    <form asp-action="ToggleReviewVisibility" method="post">
+                        <input type="hidden" name="id" value="@rv.MaDanhGia" />
+                        <button type="submit" class="btn btn-sm @(rv.HienThi ? "btn-outline-secondary" : "btn-outline-success") rounded-3">
+                            @(rv.HienThi ? "Ẩn" : "Hiện")
+                        </button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+</div>

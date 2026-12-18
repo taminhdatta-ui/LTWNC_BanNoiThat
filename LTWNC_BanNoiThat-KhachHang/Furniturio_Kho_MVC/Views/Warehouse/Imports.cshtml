@@ -1,0 +1,151 @@
+@model WarehouseImportsVm
+@{
+    ViewData["Title"] = "Nhập kho";
+    ViewBag.WarehouseNav = "imports";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Nhập kho</h2>
+        <div class="text-muted small">Tạo phiếu nhập hàng từ nhà cung cấp, quản lý phiếu nháp và cập nhật tồn kho</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Imports" class="btn btn-sm @(string.IsNullOrEmpty(Model.StatusFilter) ? "btn-success" : "btn-outline-secondary") rounded-pill px-3">Tất cả</a>
+        <a asp-action="Imports" asp-route-status="0" class="btn btn-sm @(Model.StatusFilter == "0" ? "btn-warning" : "btn-outline-secondary") rounded-pill px-3">Nháp (@Model.DraftCount)</a>
+        <a asp-action="Imports" asp-route-status="1" class="btn btn-sm @(Model.StatusFilter == "1" ? "btn-success" : "btn-outline-secondary") rounded-pill px-3">Hoàn tất (@Model.CompletedCount)</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Form tạo phiếu nhập kho (from QuanLyNoiThat_MVC, styled with LTWNC) -->
+    <div class="col-lg-5">
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3"><i class="bi bi-box-arrow-in-down me-2" style="color:#006436;"></i>Tạo phiếu nhập kho</h5>
+            <form asp-action="CreateImport" method="post" class="row g-3">
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Nhà cung cấp *</label>
+                    <select name="maNhaCungCap" class="form-select rounded-3" required>
+                        @foreach (var s in Model.Suppliers)
+                        {
+                            <option value="@s.MaNhaCungCap">@s.TenNhaCungCap</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Sản phẩm nhập *</label>
+                    <select name="maSanPham" id="imp-product" class="form-select rounded-3" onchange="syncImportPrice()" required>
+                        @foreach (var p in Model.Products)
+                        {
+                            <option value="@p.MaSanPham" data-price="@p.GiaNhap" selected="@(Model.PreselectedProductId == p.MaSanPham)">
+                                @p.TenSanPham (@p.MaSKU)
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Số lượng nhập *</label>
+                    <input name="soLuong" type="number" min="1" value="10" class="form-control rounded-3" required />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-semibold">Đơn giá nhập (đ) *</label>
+                    <input name="donGiaNhap" id="imp-price" type="number" min="0" value="@(Model.Products.FirstOrDefault(p => p.MaSanPham == Model.PreselectedProductId)?.GiaNhap ?? Model.Products.FirstOrDefault()?.GiaNhap ?? 1000000)" class="form-control rounded-3" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Ghi chú</label>
+                    <input name="ghiChu" class="form-control rounded-3" placeholder="Nhập lô hàng bổ sung từ nhà cung cấp..." />
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2 pt-2">
+                    <button type="submit" name="completeNow" value="true" class="fn-btn-emerald flex-grow-1 py-2">
+                        <i class="bi bi-check-circle me-1"></i>Hoàn tất nhập kho ngay
+                    </button>
+                    <button type="submit" name="completeNow" value="false" class="btn btn-outline-success rounded-3 py-2 fw-semibold">
+                        Lưu nháp (thêm nhiều SP)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Danh sách phiếu nhập -->
+    <div class="col-lg-7">
+        <div class="fn-card p-0 overflow-hidden h-100">
+            <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0">Danh sách phiếu nhập kho</h5>
+                <span class="small text-muted">@Model.Receipts.Count phiếu</span>
+            </div>
+            @if (Model.Receipts.Count == 0)
+            {
+                <div class="p-5 text-center text-muted small">Chưa có phiếu nhập kho nào.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle small mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Phiếu nhập</th>
+                                <th>Sản phẩm</th>
+                                <th>SL</th>
+                                <th>Thành tiền</th>
+                                <th>Trạng thái</th>
+                                <th class="pe-4 text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var pn in Model.Receipts)
+                            {
+                                var totalQty = pn.ChiTiets.Sum(c => c.SoLuong);
+                                var firstItem = pn.ChiTiets.FirstOrDefault()?.SanPham?.TenSanPham ?? "—";
+                                <tr>
+                                    <td class="ps-4">
+                                        <a asp-action="ImportDetail" asp-route-id="@pn.MaPhieuNhap" class="fw-bold" style="color:#006436;">@pn.SoPhieuNhap</a>
+                                        <div class="text-muted" style="font-size:11.5px;">@pn.NhaCungCap?.TenNhaCungCap · @pn.NgayTao.ToString("dd/MM HH:mm")</div>
+                                    </td>
+                                    <td>
+                                        @firstItem
+                                        @if (pn.ChiTiets.Count > 1)
+                                        {
+                                            <span class="text-muted">(+@(pn.ChiTiets.Count - 1) SP)</span>
+                                        }
+                                    </td>
+                                    <td class="fw-semibold">@totalQty</td>
+                                    <td class="fw-bold" style="color:#006436;">@pn.TongTien.ToString("N0")đ</td>
+                                    <td>
+                                        <span class="badge-pill @OrderWorkflowService.GetReceiptStatusBadgeClass(pn.TrangThai)">
+                                            @OrderWorkflowService.GetReceiptStatusLabel(pn.TrangThai)
+                                        </span>
+                                    </td>
+                                    <td class="pe-4 text-end">
+                                        <a asp-action="ImportDetail" asp-route-id="@pn.MaPhieuNhap" class="btn btn-sm btn-light rounded-3" title="Chi tiết">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        @if (pn.TrangThai == 0)
+                                        {
+                                            <form asp-action="CompleteImport" method="post" class="d-inline">
+                                                <input type="hidden" name="maPhieuNhap" value="@pn.MaPhieuNhap" />
+                                                <button type="submit" class="btn btn-sm btn-success rounded-3" title="Hoàn tất">
+                                                    <i class="bi bi-check-lg"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function syncImportPrice() {
+    var sel = document.getElementById('imp-product');
+    var opt = sel.options[sel.selectedIndex];
+    var p = opt ? opt.getAttribute('data-price') : null;
+    if (p) document.getElementById('imp-price').value = Math.round(parseFloat(p));
+}
+</script>
+}

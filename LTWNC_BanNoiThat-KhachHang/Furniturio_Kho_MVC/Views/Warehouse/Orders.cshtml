@@ -1,0 +1,154 @@
+@model WarehouseOrdersVm
+@{
+    ViewData["Title"] = "Đơn hàng cần xử lý";
+    ViewBag.WarehouseNav = "orders";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Đơn hàng cần xử lý</h2>
+        <div class="text-muted small">Tiếp nhận đơn đã xác nhận, đóng gói và xuất kho bàn giao vận chuyển</div>
+    </div>
+    <a asp-action="Exports" class="btn btn-outline-success btn-sm rounded-3 fw-semibold">
+        <i class="bi bi-box-arrow-up me-1"></i>Xem phiếu xuất kho
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="fn-kpi-card">
+            <div><div class="small text-muted">Cần kho xử lý</div><div class="fn-kpi-value text-primary">@(Model.CountConfirmed + Model.CountPreparing)</div></div>
+            <div class="fn-kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-hourglass-split"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="fn-kpi-card">
+            <div><div class="small text-muted">Đã xác nhận (chờ lấy)</div><div class="fn-kpi-value">@Model.CountConfirmed</div></div>
+            <div class="fn-kpi-icon"><i class="bi bi-check2-circle"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="fn-kpi-card">
+            <div><div class="small text-muted">Đang chuẩn bị / đóng gói</div><div class="fn-kpi-value text-warning">@Model.CountPreparing</div></div>
+            <div class="fn-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-box-seam"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="fn-kpi-card">
+            <div><div class="small text-muted">Sẵn sàng bàn giao</div><div class="fn-kpi-value">@Model.CountReadyToShip</div></div>
+            <div class="fn-kpi-icon"><i class="bi bi-truck"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter & Search -->
+<div class="fn-card mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Tìm kiếm đơn hàng</label>
+            <input name="search" value="@Model.Search" class="form-control rounded-3" placeholder="Tìm mã đơn, tên khách hàng, SĐT, sản phẩm..." />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Trạng thái xử lý</label>
+            <select name="status" class="form-select rounded-3">
+                <option value="pending" selected="@(Model.StatusFilter == "pending")">Cần kho xử lý (Đã xác nhận &amp; Đang chuẩn bị)</option>
+                <option value="confirmed" selected="@(Model.StatusFilter == "confirmed")">Chờ chuẩn bị (Đã xác nhận)</option>
+                <option value="preparing" selected="@(Model.StatusFilter == "preparing")">Đang chuẩn bị hàng</option>
+                <option value="ready" selected="@(Model.StatusFilter == "ready")">Đã xuất / Sẵn sàng giao</option>
+                <option value="all" selected="@(Model.StatusFilter == "all")">Tất cả đơn từ xác nhận đến hoàn thành</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="fn-btn-emerald flex-grow-1 py-2">Lọc đơn</button>
+            <a asp-action="Orders" class="btn btn-outline-secondary rounded-3">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<div class="fn-card p-0 overflow-hidden">
+    @if (Model.Orders.Count == 0)
+    {
+        <div class="p-5 text-center text-muted">Không có đơn hàng nào phù hợp bộ lọc hiện tại.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Đơn hàng</th>
+                        <th>Khách hàng</th>
+                        <th>Sản phẩm cần xuất</th>
+                        <th>Giá trị</th>
+                        <th>Trạng thái</th>
+                        <th class="pe-4 text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Orders)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <a asp-action="OrderDetail" asp-route-id="@o.MaDonHang" class="fw-bold" style="color:#006436;">#@o.SoDonHang</a>
+                                <div class="text-muted" style="font-size:11.5px;">@o.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@o.TenNguoiNhan</div>
+                                <div class="text-muted" style="font-size:11.5px;">@o.SdtNguoiNhan</div>
+                            </td>
+                            <td>
+                                @foreach (var ct in o.ChiTiets)
+                                {
+                                    <div>• <strong>@ct.TenSanPham</strong> × @ct.SoLuong</div>
+                                }
+                            </td>
+                            <td class="fw-bold">@o.TongTien.ToString("N0")đ</td>
+                            <td>
+                                <span class="badge-pill @OrderWorkflowService.GetOrderStatusBadgeClass(o.TrangThaiDon)">
+                                    @OrderWorkflowService.GetOrderStatusLabel(o.TrangThaiDon)
+                                </span>
+                            </td>
+                            <td class="pe-4 text-end">
+                                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                    <a asp-action="OrderDetail" asp-route-id="@o.MaDonHang" class="btn btn-sm btn-light rounded-3" title="Xem chi tiết">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    @if (o.TrangThaiDon == 1)
+                                    {
+                                        <form asp-action="StartPreparing" method="post" class="d-inline">
+                                            <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                                            <button type="submit" class="btn btn-sm btn-warning fw-semibold rounded-3">
+                                                Xác nhận chuẩn bị
+                                            </button>
+                                        </form>
+                                        <form asp-action="PrepareAndExport" method="post" class="d-inline">
+                                            <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                                            <button type="submit" class="fn-btn-emerald btn-sm py-1 px-2" style="font-size:12.5px;">
+                                                Xuất kho ngay
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (o.TrangThaiDon == 2)
+                                    {
+                                        <form asp-action="PrepareAndExport" method="post" class="d-inline">
+                                            <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                                            <button type="submit" class="fn-btn-emerald btn-sm py-1 px-3" style="font-size:12.5px;">
+                                                <i class="bi bi-box-arrow-right me-1"></i>Đóng gói &amp; Xuất kho
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (o.PhieuXuatKho != null)
+                                    {
+                                        <a asp-action="ExportDetail" asp-route-id="@o.PhieuXuatKho.MaPhieuXuat" class="btn btn-sm btn-outline-success rounded-3">
+                                            <i class="bi bi-receipt me-1"></i>Phiếu xuất
+                                        </a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

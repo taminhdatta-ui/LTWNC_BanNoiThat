@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="../Furniturio_Kho_API/Furniturio_Kho_API.csproj" Id="b8436663-6068-4114-bda8-35be4a03258e" />
+  <Project Path="../Furniturio_Kho_MVC/Furniturio_Kho_MVC.csproj" Id="3a7219d2-7de1-4752-bd78-874acbc868c6" />
+  <Project Path="Website_BánNộiThất.csproj" />
+</Solution>

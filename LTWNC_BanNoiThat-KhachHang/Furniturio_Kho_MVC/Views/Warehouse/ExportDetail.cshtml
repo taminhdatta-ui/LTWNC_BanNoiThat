@@ -1,0 +1,85 @@
+@model WarehouseExportDetailVm
+@{
+    var px = Model.Issue;
+    ViewData["Title"] = $"Phiếu xuất {px.SoPhieuXuat}";
+    ViewBag.WarehouseNav = "exports";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 no-print">
+    <div>
+        <a asp-action="Exports" class="small text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách xuất kho</a>
+        <h2 class="fw-bold mt-1 mb-0">Phiếu xuất kho @px.SoPhieuXuat</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm rounded-3">
+            <i class="bi bi-printer me-1"></i>In phiếu xuất
+        </button>
+        @if (px.TrangThai == 0)
+        {
+            <form asp-action="PrepareAndExport" method="post" class="d-inline">
+                <input type="hidden" name="maDonHang" value="@px.MaDonHang" />
+                <input type="hidden" name="returnAction" value="Exports" />
+                <button type="submit" class="fn-btn-emerald btn-sm py-2 px-3">
+                    <i class="bi bi-check-circle me-1"></i>Xác nhận xuất kho
+                </button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="fn-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Danh sách hàng hóa xuất kho</h5>
+                <span class="badge-pill @OrderWorkflowService.GetIssueStatusBadgeClass(px.TrangThai)">
+                    @OrderWorkflowService.GetIssueStatusLabel(px.TrangThai)
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>SKU</th>
+                            <th>Sản phẩm</th>
+                            <th class="text-center">Số lượng xuất</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ct in px.ChiTiets)
+                        {
+                            <tr>
+                                <td class="text-muted fw-semibold">@ct.SanPham?.MaSKU</td>
+                                <td class="fw-bold">@ct.SanPham?.TenSanPham</td>
+                                <td class="text-center fw-bold">@ct.SoLuong</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3">Thông tin phiếu xuất</h5>
+            <div class="small d-flex flex-column gap-2">
+                <div><span class="text-muted">Số phiếu:</span> <strong>@px.SoPhieuXuat</strong></div>
+                <div><span class="text-muted">Đơn hàng:</span> <a asp-action="OrderDetail" asp-route-id="@px.MaDonHang" class="fw-bold" style="color:#006436;">#@px.DonHang?.SoDonHang</a></div>
+                <div><span class="text-muted">Khách nhận:</span> <strong>@px.DonHang?.TenNguoiNhan</strong> (@px.DonHang?.SdtNguoiNhan)</div>
+                <div><span class="text-muted">Địa chỉ giao:</span> @px.DonHang?.DiaChiGiaoHang</div>
+                <div><span class="text-muted">Kho xuất:</span> <strong>@px.Kho?.TenKho</strong></div>
+                <div><span class="text-muted">Người lập:</span> @(px.NguoiTaoNavigation?.NguoiDung?.HoTen ?? "Nhân viên kho")</div>
+                <div><span class="text-muted">Ngày lập:</span> @px.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
+                @if (px.NgayXuat.HasValue)
+                {
+                    <div><span class="text-muted">Ngày xuất:</span> @px.NgayXuat.Value.ToString("dd/MM/yyyy HH:mm")</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(px.GhiChu))
+                {
+                    <div class="p-2 rounded-3 bg-light"><strong>Ghi chú:</strong> @px.GhiChu</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
