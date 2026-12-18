@@ -57,15 +57,11 @@
         <div class="fn-nav-actions">
             @if (User.IsInRole("QuanTri"))
             {
-                <a class="fn-role-pill" asp-controller="Admin" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>Quản trị</a>
+                <a class="fn-role-pill" asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>Quản trị</a>
             }
             else if (User.IsInRole("NhanVienKho"))
             {
                 <a class="fn-role-pill" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-box-seam me-1"></i>Kho hàng</a>
-            }
-            else if (User.IsInRole("NhanVienGiaoHang"))
-            {
-                <a class="fn-role-pill" asp-controller="Delivery" asp-action="Index"><i class="bi bi-truck me-1"></i>Giao hàng</a>
             }
 
             @* Trang Yêu thích nằm trong Account/Profile (chỉ dành cho Khách hàng) nên ẩn với tài khoản nhân viên/quản trị *@
@@ -99,15 +95,11 @@
                         }
                         else if (User.IsInRole("QuanTri"))
                         {
-                            <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index"><i class="bi bi-speedometer2 me-2"></i>Trang quản trị</a></li>
+                            <li><a class="dropdown-item" asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-speedometer2 me-2"></i>Trang quản trị</a></li>
                         }
                         else if (User.IsInRole("NhanVienKho"))
                         {
                             <li><a class="dropdown-item" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-box-seam me-2"></i>Cổng nhân viên kho</a></li>
-                        }
-                        else if (User.IsInRole("NhanVienGiaoHang"))
-                        {
-                            <li><a class="dropdown-item" asp-controller="Delivery" asp-action="Index"><i class="bi bi-truck me-2"></i>Cổng giao hàng</a></li>
                         }
                         <li><hr class="dropdown-divider" /></li>
                         <li>

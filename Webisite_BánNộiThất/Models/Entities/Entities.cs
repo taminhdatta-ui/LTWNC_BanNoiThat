@@ -213,7 +213,7 @@ public class SanPham
     [Column(TypeName = "decimal(5,2)")]
     public decimal PhanTramGiam { get; set; }
     [Column(TypeName = "decimal(18,2)")]
-    public decimal GiaBanCuoi { get; private set; }
+    public decimal GiaBanCuoi { get; internal set; }
     public byte TrangThai { get; set; } = 1;
     public DateTime NgayTao { get; set; } = DateTime.Now;
     public DateTime? NgayCapNhat { get; set; }
@@ -376,7 +376,7 @@ public class ChiTietDonHang
     [Column(TypeName = "decimal(18,2)")]
     public decimal DonGia { get; set; }
     [Column(TypeName = "decimal(18,2)")]
-    public decimal ThanhTien { get; private set; }
+    public decimal ThanhTien { get; internal set; }
 
     [ForeignKey(nameof(MaDonHang))]
     public DonHang? DonHang { get; set; }
@@ -444,7 +444,7 @@ public class TonKho
     public int MaSanPham { get; set; }
     public int SoLuongTon { get; set; }
     public int SoLuongGiuCho { get; set; }
-    public int SoLuongKhaDung { get; private set; }
+    public int SoLuongKhaDung { get; internal set; }
     public int MucTonToiThieu { get; set; } = 5;
     public DateTime NgayCapNhat { get; set; } = DateTime.Now;
 
@@ -492,7 +492,7 @@ public class ChiTietPhieuNhap
     [Column(TypeName = "decimal(18,2)")]
     public decimal DonGiaNhap { get; set; }
     [Column(TypeName = "decimal(18,2)")]
-    public decimal ThanhTien { get; private set; }
+    public decimal ThanhTien { get; internal set; }
 
     [ForeignKey(nameof(MaPhieuNhap))]
     public PhieuNhapKho? PhieuNhap { get; set; }
@@ -562,6 +562,8 @@ public class LichSuTonKho
     public Kho? Kho { get; set; }
     [ForeignKey(nameof(MaSanPham))]
     public SanPham? SanPham { get; set; }
+    [ForeignKey(nameof(NguoiTao))]
+    public NguoiDung? NguoiTaoNavigation { get; set; }
 }
 
 [Table("GiaoHang")]

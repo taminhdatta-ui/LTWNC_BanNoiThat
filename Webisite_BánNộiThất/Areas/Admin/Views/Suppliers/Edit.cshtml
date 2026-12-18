@@ -1,0 +1,33 @@
+@model Website_BánNộiThất.Areas.Admin.ViewModels.Suppliers.SupplierViewModel
+
+@{
+    ViewData["Title"] = "Chỉnh sửa nhà cung cấp";
+    Layout = "~/Areas/Admin/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <div class="mb-4">
+        <h2 class="fw-bold">Chỉnh sửa nhà cung cấp</h2>
+        <p class="text-muted">Cập nhật thông tin nhà cung cấp #@Model.MaNhaCungCap.</p>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="Edit" asp-route-id="@Model.MaNhaCungCap" method="post">
+                <input asp-for="MaNhaCungCap" type="hidden" />
+                <partial name="_SupplierForm" model="Model" />
+
+                <hr class="my-4" />
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

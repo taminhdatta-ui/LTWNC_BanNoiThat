@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Chưa kết nối API";
+    ViewBag.WarehouseNav = "index";
+}
+
+<div class="fn-card text-center py-5 mx-auto" style="max-width:600px;">
+    <i class="bi bi-plug fs-1 text-warning"></i>
+    <h4 class="fw-bold mt-3">Không thể tải dữ liệu Kho API</h4>
+    <p class="text-muted small mb-4">
+        Không thể kết nối tới API quản lý kho (<code>/api/warehouse/...</code>). Vui lòng thử lại hoặc đăng nhập lại nếu phiên đã hết hạn.
+    </p>
+    <a asp-action="Index" class="fn-btn-emerald">Thử kết nối lại</a>
+</div>

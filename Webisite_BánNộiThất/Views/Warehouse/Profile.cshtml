@@ -1,0 +1,91 @@
+@model WarehouseProfileVm
+@{
+    ViewData["Title"] = "Hồ sơ nhân viên";
+    ViewBag.WarehouseNav = "profile";
+}
+
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Hồ sơ nhân viên kho</h2>
+    <div class="text-muted small">Xem thông tin công tác tại kho, cập nhật thông tin liên hệ và bảo mật tài khoản</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="fn-card mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-person-badge me-2" style="color:#006436;"></i>Thông tin cá nhân &amp; công tác</h5>
+            <form asp-action="UpdateProfile" method="post" class="row g-3">
+                <input type="hidden" asp-for="MaNguoiDung" />
+                <div class="col-md-6">
+                    <label asp-for="HoTen" class="form-label small fw-semibold">Họ và tên *</label>
+                    <input asp-for="HoTen" class="form-control rounded-3" required />
+                    <span asp-validation-for="HoTen" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Chức vụ / Vai trò</label>
+                    <input value="@Model.ChucVu" class="form-control rounded-3 bg-light" readonly />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label small fw-semibold">Email *</label>
+                    <input asp-for="Email" type="email" class="form-control rounded-3" required />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="SoDienThoai" class="form-label small fw-semibold">Số điện thoại *</label>
+                    <input asp-for="SoDienThoai" class="form-control rounded-3" required />
+                    <span asp-validation-for="SoDienThoai" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Mã nhân viên</label>
+                    <input value="@Model.MaNhanVien" class="form-control rounded-3 bg-light" readonly />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Kho phụ trách</label>
+                    <input value="@Model.TenKho" class="form-control rounded-3 bg-light" readonly />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Ngày vào làm</label>
+                    <input value="@(Model.NgayVaoLam?.ToString("dd/MM/yyyy") ?? "—")" class="form-control rounded-3 bg-light" readonly />
+                </div>
+                @if (!string.IsNullOrEmpty(Model.DiaChiKho))
+                {
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Địa chỉ kho</label>
+                        <input value="@Model.DiaChiKho" class="form-control rounded-3 bg-light" readonly />
+                    </div>
+                }
+                <div class="col-12 d-flex justify-content-end pt-2">
+                    <button type="submit" class="fn-btn-emerald px-4">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock me-2" style="color:#006436;"></i>Đổi mật khẩu</h5>
+            <form asp-action="ChangePassword" method="post" class="row g-3">
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Mật khẩu hiện tại *</label>
+                    <input name="currentPassword" type="password" class="form-control rounded-3" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Mật khẩu mới *</label>
+                    <input name="newPassword" type="password" minlength="6" class="form-control rounded-3" required />
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Xác nhận mật khẩu mới *</label>
+                    <input name="confirmNewPassword" type="password" minlength="6" class="form-control rounded-3" required />
+                </div>
+                <div class="col-12 pt-1">
+                    <button type="submit" class="btn btn-outline-success w-100 rounded-3 fw-semibold py-2">
+                        Cập nhật mật khẩu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

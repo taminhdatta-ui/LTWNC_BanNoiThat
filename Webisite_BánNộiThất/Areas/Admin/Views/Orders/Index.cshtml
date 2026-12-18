@@ -1,0 +1,190 @@
+@using Website_BánNộiThất.Areas.Admin.Helpers
+@model IEnumerable<Website_BánNộiThất.Areas.Admin.Models.Entities.DonHang>
+
+@{
+    ViewData["Title"] = "Quản lý đơn hàng";
+    Layout = "~/Areas/Admin/Views/Shared/_Layout.cshtml";
+
+    int page = ViewBag.Page ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 0;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Quản lý đơn hàng</h2>
+            <p class="text-muted mb-0">Theo dõi và quản lý đơn hàng nội thất.</p>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3">
+                <small class="text-muted">Tổng số đơn hàng</small>
+                <h3 class="text-success fw-bold mb-0">@ViewBag.TotalOrders</h3>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3">
+                <small class="text-muted">Doanh thu đã thanh toán (không tính đơn hủy)</small>
+                <h3 class="text-success fw-bold mb-0">
+                    @(((decimal)ViewBag.TotalRevenue).ToString("N0")) đ
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-3 mb-3">
+        <form method="get" asp-action="Index">
+            <div class="row g-2">
+                <div class="col-lg-4">
+                    <input name="search" value="@ViewBag.Search"
+                           class="form-control"
+                           placeholder="Tìm mã đơn, tên hoặc số điện thoại người nhận..." />
+                </div>
+                <div class="col-lg-2">
+                    <select name="status"
+                            class="form-select"
+                            asp-items="@(ViewBag.OrderStatuses as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)">
+                        <option value="">Tất cả trạng thái đơn</option>
+                    </select>
+                </div>
+                <div class="col-lg-2">
+                    <select name="paymentStatus"
+                            class="form-select"
+                            asp-items="@(ViewBag.PaymentStatuses as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)">
+                        <option value="">Tất cả thanh toán</option>
+                    </select>
+                </div>
+                <div class="col-lg-2">
+                    <input name="fromDate" value="@ViewBag.FromDate"
+                           type="date" class="form-control" title="Từ ngày" />
+                </div>
+                <div class="col-lg-2">
+                    <input name="toDate" value="@ViewBag.ToDate"
+                           type="date" class="form-control" title="Đến ngày" />
+                </div>
+                <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
+                    <button type="submit" class="btn btn-success">Tìm kiếm</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="card border-0 shadow-sm p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Người nhận</th>
+                        <th>Số điện thoại</th>
+                        <th>Ngày đặt</th>
+                        <th>Tổng tiền</th>
+                        <th>Trạng thái đơn</th>
+                        <th>Thanh toán</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@item.SoDonHang</td>
+                                <td>@item.TenNguoiNhan</td>
+                                <td>@item.SdtNguoiNhan</td>
+                                <td>@item.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="text-success fw-semibold">
+                                    @item.TongTien.ToString("N0") đ
+                                </td>
+                                <td>
+                                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(item.TrangThaiDon)">
+                                        @OrderStatusHelper.GetOrderStatusText(item.TrangThaiDon)
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge @OrderStatusHelper.GetPaymentStatusBadgeClass(item.TrangThaiThanhToan)">
+                                        @OrderStatusHelper.GetPaymentStatusText(item.TrangThaiThanhToan)
+                                    </span>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <a asp-action="Details" asp-route-id="@item.MaDonHang"
+                                       class="btn btn-sm btn-outline-secondary">Xem</a>
+                                    <a asp-action="Edit" asp-route-id="@item.MaDonHang"
+                                       class="btn btn-sm btn-outline-primary">Sửa</a>
+                                    <a asp-action="Delete" asp-route-id="@item.MaDonHang"
+                                       class="btn btn-sm btn-outline-danger">Xóa</a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Không tìm thấy đơn hàng.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">
+                Tổng @ViewBag.TotalItems đơn hàng
+            </small>
+
+            @if (totalPages > 1)
+            {
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(page <= 1 ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page - 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-status="@ViewBag.Status"
+                               asp-route-paymentStatus="@ViewBag.PaymentStatus"
+                               asp-route-fromDate="@ViewBag.FromDate"
+                               asp-route-toDate="@ViewBag.ToDate">Trước</a>
+                        </li>
+
+                        <li class="page-item disabled">
+                            <span class="page-link">@(page) / @(totalPages)</span>
+                        </li>
+
+                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page + 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-status="@ViewBag.Status"
+                               asp-route-paymentStatus="@ViewBag.PaymentStatus"
+                               asp-route-fromDate="@ViewBag.FromDate"
+                               asp-route-toDate="@ViewBag.ToDate">Sau</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</div>

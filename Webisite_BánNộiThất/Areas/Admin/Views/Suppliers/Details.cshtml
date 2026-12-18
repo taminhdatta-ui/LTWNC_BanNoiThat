@@ -1,0 +1,112 @@
+@model Website_BánNộiThất.Areas.Admin.Models.Entities.NhaCungCap
+
+@{
+    ViewData["Title"] = "Chi tiết nhà cung cấp";
+    Layout = "~/Areas/Admin/Views/Shared/_Layout.cshtml";
+    int importCount = ViewBag.ImportReceiptCount ?? 0;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Chi tiết nhà cung cấp</h2>
+            <p class="text-muted mb-0">Thông tin nhà cung cấp #@Model.MaNhaCungCap.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Edit" asp-route-id="@Model.MaNhaCungCap" class="btn btn-primary">Chỉnh sửa</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-4 mb-3">
+        <h5 class="fw-bold mb-4">Thông tin liên hệ</h5>
+        <div class="row g-4">
+            <div class="col-md-6">
+                <small class="text-muted">Mã nhà cung cấp</small>
+                <div class="fw-semibold">@Model.MaNhaCungCap</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Tên nhà cung cấp</small>
+                <div class="fw-semibold">@Model.TenNhaCungCap</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Người liên hệ</small>
+                <div class="fw-semibold">@(Model.NguoiLienHe ?? "Chưa cập nhật")</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Số điện thoại</small>
+                <div class="fw-semibold">@(Model.SoDienThoai ?? "Chưa cập nhật")</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Email</small>
+                <div class="fw-semibold">@(Model.Email ?? "Chưa cập nhật")</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Trạng thái</small>
+                <div>
+                    @if (Model.HoatDong)
+                    {
+                        <span class="badge bg-success">Đang hoạt động</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Ngừng hoạt động</span>
+                    }
+                </div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Số phiếu nhập kho liên quan</small>
+                <div class="fw-semibold">@importCount phiếu</div>
+            </div>
+            <div class="col-12">
+                <small class="text-muted">Địa chỉ</small>
+                <div class="fw-semibold">@(Model.DiaChi ?? "Chưa cập nhật")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-4">
+        <h5 class="fw-bold mb-3">Sản phẩm thuộc nhà cung cấp (@Model.SanPhams.Count)</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã SP</th>
+                        <th>SKU</th>
+                        <th>Tên sản phẩm</th>
+                        <th>Danh mục</th>
+                        <th>Giá bán</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.SanPhams.Any())
+                    {
+                        @foreach (var product in Model.SanPhams.OrderByDescending(p => p.MaSanPham))
+                        {
+                            <tr>
+                                <td>@product.MaSanPham</td>
+                                <td>@product.MaSku</td>
+                                <td class="fw-semibold">@product.TenSanPham</td>
+                                <td>@(product.MaDanhMucNavigation?.TenDanhMuc ?? "—")</td>
+                                <td class="text-success fw-semibold">@((product.GiaBanCuoi ?? product.GiaBan).ToString("N0")) đ</td>
+                                <td class="text-center">
+                                    <a asp-controller="Products" asp-action="Details" asp-route-id="@product.MaSanPham"
+                                       class="btn btn-sm btn-outline-secondary">Xem SP</a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">
+                                Nhà cung cấp này chưa có sản phẩm nào.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

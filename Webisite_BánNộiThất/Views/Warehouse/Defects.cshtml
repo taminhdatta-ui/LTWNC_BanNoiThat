@@ -1,0 +1,155 @@
+@model WarehouseDefectsVm
+@{
+    ViewData["Title"] = "Hàng lỗi / hỏng";
+    ViewBag.WarehouseNav = "defects";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Hàng lỗi / hỏng</h2>
+        <div class="text-muted small">Ghi nhận sản phẩm hư hỏng tại kho, trừ tồn khả dụng và theo dõi tiến độ xử lý</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Defects" class="btn btn-sm @(string.IsNullOrEmpty(Model.StatusFilter) ? "btn-success" : "btn-outline-secondary") rounded-pill px-3">
+            Tất cả (@(Model.PendingCount + Model.ResolvedCount))
+        </a>
+        <a asp-action="Defects" asp-route-status="pending" class="btn btn-sm @(Model.StatusFilter == "pending" ? "btn-warning" : "btn-outline-secondary") rounded-pill px-3">
+            Chờ xử lý (@Model.PendingCount)
+        </a>
+        <a asp-action="Defects" asp-route-status="done" class="btn btn-sm @(Model.StatusFilter == "done" ? "btn-success" : "btn-outline-secondary") rounded-pill px-3">
+            Đã hoàn tất (@Model.ResolvedCount)
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Report Defect Form (from QuanLyNoiThat_MVC, integrated with real SQL DB) -->
+    <div class="col-lg-5">
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3"><i class="bi bi-exclamation-octagon text-danger me-2"></i>Ghi nhận hàng lỗi / hỏng</h5>
+            <form asp-action="ReportDefect" method="post" class="row g-3">
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Sản phẩm *</label>
+                    <select name="maSanPham" class="form-select rounded-3" required>
+                        @foreach (var tk in Model.InventoryItems)
+                        {
+                            <option value="@tk.MaSanPham">
+                                @tk.SanPham?.TenSanPham (@tk.SanPham?.MaSKU) — Khả dụng: @tk.SoLuongKhaDung
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Số lượng lỗi *</label>
+                    <input name="soLuong" type="number" min="1" value="1" class="form-control rounded-3" required />
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label small fw-semibold">Lý do lỗi / hỏng *</label>
+                    <select name="lyDo" class="form-select rounded-3">
+                        <option value="Rách / trầy xước bề mặt">Rách / trầy xước bề mặt</option>
+                        <option value="Gãy / nứt khung gỗ">Gãy / nứt khung gỗ</option>
+                        <option value="Lỗi kỹ thuật từ nhà sản xuất">Lỗi kỹ thuật từ nhà sản xuất</option>
+                        <option value="Hư hỏng trong quá trình lưu kho / bốc xếp">Hư hỏng khi lưu kho / bốc xếp</option>
+                        <option value="Ẩm mốc / cong vênh">Ẩm mốc / cong vênh</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Hướng xử lý dự kiến *</label>
+                    <select name="huongXuLy" class="form-select rounded-3">
+                        <option value="Đổi trả nhà cung cấp">Đổi trả nhà cung cấp</option>
+                        <option value="Sửa chữa / phục hồi">Sửa chữa / phục hồi</option>
+                        <option value="Thanh lý / xuất hủy">Thanh lý / xuất hủy</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Ghi chú thêm</label>
+                    <input name="ghiChu" class="form-control rounded-3" placeholder="Mô tả tình trạng cụ thể..." />
+                </div>
+                <div class="col-12 pt-1">
+                    <button type="submit" class="fn-btn-emerald w-100 py-2">
+                        <i class="bi bi-check2-circle me-1"></i>Ghi nhận hàng lỗi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Defect List -->
+    <div class="col-lg-7">
+        <div class="fn-card p-0 overflow-hidden h-100">
+            <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0">Danh sách đã ghi nhận</h5>
+                <span class="small text-muted">@Model.Defects.Count phiếu</span>
+            </div>
+            @if (Model.Defects.Count == 0)
+            {
+                <div class="p-5 text-center text-muted small">Chưa có ghi nhận hàng lỗi / hỏng nào.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle small mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Mã</th>
+                                <th>Sản phẩm</th>
+                                <th class="text-center">SL</th>
+                                <th>Lý do &amp; Hướng xử lý</th>
+                                <th>Trạng thái</th>
+                                <th class="pe-4 text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Defects)
+                            {
+                                <tr>
+                                    <td class="ps-4">
+                                        <div class="fw-bold text-danger">@item.Code</div>
+                                        <div class="text-muted" style="font-size:11px;">@item.NgayTao.ToString("dd/MM HH:mm")</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold">@item.TenSanPham</div>
+                                        <div class="text-muted" style="font-size:11px;">SKU: @item.MaSKU</div>
+                                    </td>
+                                    <td class="text-center fw-bold">@item.SoLuong</td>
+                                    <td>
+                                        <div>@item.LyDo</div>
+                                        <div class="text-muted" style="font-size:11.5px;">Hướng xử lý: @item.HuongXuLy</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge-pill @(item.DaHoanTat ? "badge-success" : "badge-warning")">@item.TrangThai</span>
+                                    </td>
+                                    <td class="pe-4 text-end">
+                                        @if (!item.DaHoanTat)
+                                        {
+                                            <div class="d-inline-flex gap-1">
+                                                <form asp-action="ResolveDefect" method="post" class="d-inline">
+                                                    <input type="hidden" name="maGiaoDichKho" value="@item.MaGiaoDichKho" />
+                                                    <input type="hidden" name="nhapLaiKho" value="false" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-success rounded-3" title="Đánh dấu đã xử lý">
+                                                        Hoàn tất
+                                                    </button>
+                                                </form>
+                                                <form asp-action="ResolveDefect" method="post" class="d-inline">
+                                                    <input type="hidden" name="maGiaoDichKho" value="@item.MaGiaoDichKho" />
+                                                    <input type="hidden" name="nhapLaiKho" value="true" />
+                                                    <button type="submit" class="btn btn-sm btn-success rounded-3" title="Đã khắc phục &amp; nhập lại kho">
+                                                        + Nhập lại
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

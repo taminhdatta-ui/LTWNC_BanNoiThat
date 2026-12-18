@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.WebEncoders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Website_BánNộiThất.Areas.Admin.Data;
 using Website_BánNộiThất.Data;
 using Website_BánNộiThất.Models.Api;
 using Website_BánNộiThất.Services;
@@ -37,6 +38,8 @@ builder.Services.Configure<WebEncoderOptions>(options =>
 });
 
 builder.Services.AddDbContext<FurniturioDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<QuanLyNoiThatContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 var jwtKey = builder.Configuration["Jwt:Key"];
@@ -137,20 +140,62 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<OrderWorkflowService>();
+builder.Services.AddScoped<KhoOrderWorkflowService>();
+builder.Services.AddHttpClient<KhoApiClient>(client =>
+{
+    var baseUrl = builder.Configuration["ApiSettings:BaseUrl"];
+    if (!string.IsNullOrWhiteSpace(baseUrl))
+        client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+});
 builder.Services.AddSingleton<IRecommendationService, RecommendationService>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.DocInclusionPredicate((docName, apiDesc) =>
-        apiDesc.RelativePath != null &&
-        apiDesc.RelativePath.StartsWith("api/", StringComparison.OrdinalIgnoreCase));
+    {
+        var path = apiDesc.RelativePath;
+        if (string.IsNullOrEmpty(path) || !path.StartsWith("api/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return docName switch
+        {
+            "store-v1" => !path.StartsWith("api/admin", StringComparison.OrdinalIgnoreCase)
+                       && !path.StartsWith("api/warehouse", StringComparison.OrdinalIgnoreCase),
+            "admin-v1" => path.StartsWith("api/admin", StringComparison.OrdinalIgnoreCase),
+            "warehouse-v1" => path.StartsWith("api/warehouse", StringComparison.OrdinalIgnoreCase),
+            _ => true
+        };
+    });
 
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "Furniturio RESTful API",
+        Title = "Furniturio RESTful API (Toàn hệ thống)",
         Version = "v1",
-        Description = "Hệ thống RESTful API cho cửa hàng nội thất Furniturio (Sản phẩm, Danh mục, Đánh giá, Người dùng, Giỏ hàng, Đơn hàng, Gợi ý Machine Learning, Quản trị)."
+        Description = "Toàn bộ RESTful API cho hệ thống Furniturio: Khách hàng (Storefront & ML), Quản trị (Admin), và Quản lý kho (Warehouse)."
+    });
+    options.SwaggerDoc("store-v1", new OpenApiInfo
+    {
+        Title = "Furniturio Storefront & ML API",
+        Version = "v1",
+        Description = "RESTful API dành cho Khách hàng, Giỏ hàng, Đơn hàng, Đánh giá, Mã giảm giá và Gợi ý ML.NET."
+    });
+    options.SwaggerDoc("admin-v1", new OpenApiInfo
+    {
+        Title = "Furniturio Admin API",
+        Version = "v1",
+        Description = "RESTful API quản trị hệ thống: Dashboard, Sản phẩm, Danh mục, Nhà cung cấp, Đơn hàng, Người dùng, Khuyến mãi, Đánh giá."
+    });
+    options.SwaggerDoc("warehouse-v1", new OpenApiInfo
+    {
+        Title = "Furniturio Warehouse API",
+        Version = "v1",
+        Description = "RESTful API quản lý kho: Tổng quan kho, Chuẩn bị & xuất đơn, Tồn kho, Nhập kho, Xuất kho, Hàng lỗi, Lịch sử tồn kho."
     });
 
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -184,7 +229,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Furniturio API v1");
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Toàn hệ thống (v1)");
+        options.SwaggerEndpoint("/swagger/store-v1/swagger.json", "Khách hàng & ML (store-v1)");
+        options.SwaggerEndpoint("/swagger/admin-v1/swagger.json", "Quản trị (admin-v1)");
+        options.SwaggerEndpoint("/swagger/warehouse-v1/swagger.json", "Kho hàng (warehouse-v1)");
         options.RoutePrefix = "swagger";
     });
 }
@@ -243,6 +291,9 @@ app.UseAuthorization();
 app.MapStaticAssets();
 
 app.MapControllers();
+app.MapControllerRoute(
+    name: "areas",
+    pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")

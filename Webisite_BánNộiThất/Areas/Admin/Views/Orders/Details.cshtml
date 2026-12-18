@@ -1,0 +1,221 @@
+@using Website_BánNộiThất.Areas.Admin.Helpers
+@model Website_BánNộiThất.Areas.Admin.Models.Entities.DonHang
+
+@{
+    ViewData["Title"] = "Chi tiết đơn hàng";
+    Layout = "~/Areas/Admin/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Chi tiết đơn hàng</h2>
+            <p class="text-muted mb-0">Thông tin đơn hàng @Model.SoDonHang</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Edit" asp-route-id="@Model.MaDonHang"
+               class="btn btn-primary">Chỉnh sửa</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm p-4 mb-3">
+        <h5 class="fw-bold mb-3">Thông tin đơn hàng</h5>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <small class="text-muted">Mã đơn hàng</small>
+                <div class="fw-semibold">@Model.SoDonHang</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Mã khách hàng</small>
+                <div class="fw-semibold">@Model.MaKhachHang</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Người nhận</small>
+                <div class="fw-semibold">@Model.TenNguoiNhan</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Số điện thoại</small>
+                <div class="fw-semibold">@Model.SdtNguoiNhan</div>
+            </div>
+            <div class="col-12">
+                <small class="text-muted">Địa chỉ giao hàng</small>
+                <div class="fw-semibold">@Model.DiaChiGiaoHang</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Phương thức thanh toán</small>
+                <div class="fw-semibold">@Model.PhuongThucThanhToan</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Ngày tạo</small>
+                <div class="fw-semibold">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm:ss")</div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Trạng thái đơn hàng</small>
+                <div>
+                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(Model.TrangThaiDon)">
+                        @OrderStatusHelper.GetOrderStatusText(Model.TrangThaiDon)
+                    </span>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <small class="text-muted">Trạng thái thanh toán</small>
+                <div>
+                    <span class="badge @OrderStatusHelper.GetPaymentStatusBadgeClass(Model.TrangThaiThanhToan)">
+                        @OrderStatusHelper.GetPaymentStatusText(Model.TrangThaiThanhToan)
+                    </span>
+                </div>
+            </div>
+            @if (Model.NguoiXacNhanNavigation != null)
+            {
+                <div class="col-md-6">
+                    <small class="text-muted">Người xác nhận</small>
+                    <div class="fw-semibold">@Model.NguoiXacNhanNavigation.HoTen</div>
+                </div>
+            }
+            @if (Model.MaKhuyenMaiNavigation != null)
+            {
+                <div class="col-md-6">
+                    <small class="text-muted">Mã khuyến mãi</small>
+                    <div class="fw-semibold">@Model.MaKhuyenMaiNavigation.MaCode</div>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.GhiChu))
+            {
+                <div class="col-12">
+                    <small class="text-muted">Ghi chú</small>
+                    <div>@Model.GhiChu</div>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.LyDoHuy))
+            {
+                <div class="col-12">
+                    <small class="text-muted">Lý do hủy</small>
+                    <div class="text-danger fw-semibold">@Model.LyDoHuy</div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-4 mb-3">
+        <h5 class="fw-bold mb-3">Sản phẩm trong đơn hàng</h5>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th class="text-end">Số lượng</th>
+                        <th class="text-end">Đơn giá</th>
+                        <th class="text-end">Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.ChiTietDonHangs)
+                    {
+                        <tr>
+                            <td>@item.TenSanPham</td>
+                            <td class="text-end">@item.SoLuong</td>
+                            <td class="text-end">@item.DonGia.ToString("N0") đ</td>
+                            <td class="text-end">
+                                @((item.ThanhTien ?? item.DonGia * item.SoLuong).ToString("N0")) đ
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.ChiTietDonHangs.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">
+                                Đơn hàng chưa có sản phẩm.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="row justify-content-end">
+            <div class="col-md-5">
+                <div class="d-flex justify-content-between py-1">
+                    <span>Tạm tính</span>
+                    <strong>@Model.TamTinh.ToString("N0") đ</strong>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                    <span>Tiền giảm</span>
+                    <strong>@Model.TienGiam.ToString("N0") đ</strong>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                    <span>Phí vận chuyển</span>
+                    <strong>@Model.PhiVanChuyen.ToString("N0") đ</strong>
+                </div>
+                <hr />
+                <div class="d-flex justify-content-between">
+                    <span class="fw-bold">Tổng tiền</span>
+                    <strong class="text-success fs-5">
+                        @Model.TongTien.ToString("N0") đ
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-4">
+        <h5 class="fw-bold mb-3">Lịch sử trạng thái đơn hàng</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Trạng thái cũ</th>
+                        <th>Trạng thái mới</th>
+                        <th>Người thay đổi</th>
+                        <th>Ghi chú</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var history in Model.LichSuTrangThaiDonHangs
+                        .OrderByDescending(x => x.NgayThayDoi))
+                    {
+                        <tr>
+                            <td>@history.NgayThayDoi.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>
+                                @if (history.TrangThaiCu.HasValue)
+                                {
+                                    <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(history.TrangThaiCu.Value)">
+                                        @OrderStatusHelper.GetOrderStatusText(history.TrangThaiCu.Value)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(history.TrangThaiMoi)">
+                                    @OrderStatusHelper.GetOrderStatusText(history.TrangThaiMoi)
+                                </span>
+                            </td>
+                            <td>@(history.NguoiThayDoiNavigation?.HoTen ?? (history.NguoiThayDoi.HasValue ? $"#{history.NguoiThayDoi}" : "Hệ thống"))</td>
+                            <td>@(history.GhiChu ?? "—")</td>
+                        </tr>
+                    }
+                    @if (!Model.LichSuTrangThaiDonHangs.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">
+                                Chưa có lịch sử thay đổi trạng thái.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

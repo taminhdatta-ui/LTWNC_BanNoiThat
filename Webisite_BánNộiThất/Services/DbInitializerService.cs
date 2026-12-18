@@ -195,7 +195,6 @@ public static class DbInitializerService
             var kh1 = await db.NguoiDungs.FirstOrDefaultAsync(u => u.Email == "khach1@gmail.com");
             var kh2 = await db.NguoiDungs.FirstOrDefaultAsync(u => u.Email == "khach2@gmail.com");
             var admin = await db.NguoiDungs.FirstOrDefaultAsync(u => u.Email == "admin@noithat.vn");
-            var shipper = await db.NguoiDungs.FirstOrDefaultAsync(u => u.Email == "shipper1@noithat.vn");
             var pSofa = await db.SanPhams.FirstOrDefaultAsync(p => p.MaSKU == "SF-002");
             var pGhe = await db.SanPhams.FirstOrDefaultAsync(p => p.MaSKU == "GH-003");
             var pBan = await db.SanPhams.FirstOrDefaultAsync(p => p.MaSKU == "BA-001");
@@ -306,37 +305,6 @@ public static class DbInitializerService
                         GhiChu = "Khách đặt hàng",
                         NgayThayDoi = o.NgayTao
                     });
-                }
-
-                if (shipper != null)
-                {
-                    db.GiaoHangs.AddRange(
-                        new GiaoHang
-                        {
-                            MaDonHang = orders[0].MaDonHang,
-                            MaNhanVienGiao = shipper.MaNguoiDung,
-                            NguoiPhanCong = admin.MaNguoiDung,
-                            TrangThai = 3,
-                            NgayPhanCong = orders[0].NgayTao.AddHours(2),
-                            NgayLayHang = orders[0].NgayTao.AddDays(1),
-                            NgayGiaoXong = orders[0].NgayTao.AddDays(2),
-                            TienThuHo = orders[0].TongTien,
-                            DaThuHo = true
-                        },
-                        new GiaoHang
-                        {
-                            MaDonHang = orders[1].MaDonHang,
-                            MaNhanVienGiao = shipper.MaNguoiDung,
-                            NguoiPhanCong = admin.MaNguoiDung,
-                            TrangThai = 2,
-                            NgayPhanCong = orders[1].NgayTao.AddHours(3),
-                            NgayLayHang = orders[1].NgayTao.AddDays(1),
-                            NgayGiaoDuKien = DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
-                            TienThuHo = 0,
-                            DaThuHo = false,
-                            GhiChu = "Đơn đã thanh toán chuyển khoản"
-                        }
-                    );
                 }
 
                 db.DanhGias.AddRange(

@@ -16,19 +16,28 @@ public class AccountController : Controller
     private readonly FurniturioDbContext _db;
     private readonly AuthService _auth;
     private readonly OrderWorkflowService _workflow;
+    private readonly JwtTokenService _jwt;
 
-    public AccountController(FurniturioDbContext db, AuthService auth, OrderWorkflowService workflow)
+    public AccountController(FurniturioDbContext db, AuthService auth, OrderWorkflowService workflow, JwtTokenService jwt)
     {
         _db = db;
         _auth = auth;
         _workflow = workflow;
+        _jwt = jwt;
     }
 
     [HttpGet]
-    public IActionResult Login(string? returnUrl = null)
+    public async Task<IActionResult> Login(string? returnUrl = null)
     {
         if (User.Identity?.IsAuthenticated == true)
+        {
+            if (User.IsInRole("NhanVienKho") && string.IsNullOrEmpty(AuthService.GetAccessToken(User)))
+            {
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return View(new LoginVm { ReturnUrl = returnUrl });
+            }
             return RedirectByRole(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value);
+        }
 
         return View(new LoginVm { ReturnUrl = returnUrl });
     }
@@ -46,7 +55,13 @@ public class AccountController : Controller
             return View(model);
         }
 
-        await AuthService.SignInUserAsync(HttpContext, user, model.RememberMe);
+        string? accessToken = null;
+        if (string.Equals(user.VaiTro?.TenVaiTro, "NhanVienKho", StringComparison.OrdinalIgnoreCase))
+        {
+            accessToken = _jwt.GenerateToken(user).Token;
+        }
+
+        await AuthService.SignInUserAsync(HttpContext, user, model.RememberMe, accessToken);
 
         if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             return Redirect(model.ReturnUrl);
@@ -374,9 +389,8 @@ public class AccountController : Controller
 
     private IActionResult RedirectByRole(string? role) => role switch
     {
-        "QuanTri" => RedirectToAction("Index", "Admin"),
+        "QuanTri" => RedirectToAction("Index", "Dashboard", new { area = "Admin" }),
         "NhanVienKho" => RedirectToAction("Index", "Warehouse"),
-        "NhanVienGiaoHang" => RedirectToAction("Index", "Delivery"),
         _ => RedirectToAction("Index", "Home")
     };
 }

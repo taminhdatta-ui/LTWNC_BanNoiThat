@@ -272,9 +272,32 @@ OpenAPI JSON: `/swagger/v1/swagger.json`
 
 ---
 
-## 9. Nhóm Khuyến mãi & Quản trị
+## 9. Nhóm Khuyến mãi (Store)
 
 - `GET /api/promotions/validate?code=WELCOME10&subtotal=5000000` — Kiểm tra mã giảm giá (Công khai).
-- `GET /api/admin/dashboard` — Thống kê tổng quan (`QuanTri`).
-- `GET /api/admin/orders?status=&page=1&pageSize=20` — Danh sách toàn bộ đơn hàng (`QuanTri`).
-- `PATCH /api/admin/orders/{id}/status` — Cập nhật trạng thái đơn hàng qua `sp_CapNhatTrangThaiDon` (`QuanTri`).
+
+---
+
+## 10. Nhóm Quản trị (`/api/admin`, nhóm Swagger `admin-v1`, yêu cầu `QuanTri`)
+
+- **Dashboard & Báo cáo:**
+  - `GET /api/admin/dashboard` — Thống kê KPI & 10 đơn hàng gần nhất.
+  - `GET /api/admin/reports/revenue?fromDate=&toDate=` — Doanh thu theo ngày (`vw_DoanhThuTheoNgay`).
+  - `GET /api/admin/reports/inventory` — Danh sách hàng sắp hết (`vw_HangSapHet`).
+- **Sản phẩm:** `GET /api/admin/products`, `GET /api/admin/products/{id}`, `POST /api/admin/products`, `PUT /api/admin/products/{id}`, `DELETE /api/admin/products/{id}`.
+- **Danh mục:** `GET /api/admin/categories`, `GET /api/admin/categories/{id}`, `POST /api/admin/categories`, `PUT /api/admin/categories/{id}`, `DELETE /api/admin/categories/{id}`.
+- **Nhà cung cấp:** `GET /api/admin/suppliers`, `GET /api/admin/suppliers/{id}`, `POST /api/admin/suppliers`, `PUT /api/admin/suppliers/{id}`, `DELETE /api/admin/suppliers/{id}`.
+- **Đơn hàng:** `GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PATCH /api/admin/orders/{id}/status` (gọi `sp_CapNhatTrangThaiDon`).
+- **Người dùng:** `GET /api/admin/users`, `GET /api/admin/users/{id}`, `PATCH /api/admin/users/{id}` (khóa/mở khóa, đổi vai trò, chặn tự khóa).
+- **Khuyến mãi:** `GET /api/admin/promotions`, `GET /api/admin/promotions/{id}`, `POST /api/admin/promotions`, `PUT /api/admin/promotions/{id}`, `DELETE /api/admin/promotions/{id}`.
+- **Đánh giá:** `GET /api/admin/reviews`, `PATCH /api/admin/reviews/{id}/visibility`, `DELETE /api/admin/reviews/{id}`.
+
+---
+
+## 11. Nhóm Kho hàng (`/api/warehouse`, nhóm Swagger `warehouse-v1`)
+
+- **Xác thực & Hồ sơ Kho:** `POST /api/warehouse/auth/login`, `GET /api/warehouse/auth/profile`, `GET /api/warehouse/auth/staffs`, `PUT /api/warehouse/auth/profile`, `POST /api/warehouse/auth/change-password`.
+- **Tổng quan & Đơn cần xử lý:** `GET /api/warehouse/badges`, `GET /api/warehouse/dashboard`, `GET /api/warehouse/orders`, `GET /api/warehouse/orders/{id}`, `POST /api/warehouse/orders/{id}/start-preparing`, `POST /api/warehouse/orders/{id}/export`.
+- **Tồn kho & Kiểm kê:** `GET /api/warehouse/inventory`, `POST /api/warehouse/inventory/adjust`.
+- **Nhập kho & Xuất kho:** `GET/POST /api/warehouse/imports`, `GET /api/warehouse/imports/{id}`, `POST /api/warehouse/imports/{id}/items`, `DELETE /api/warehouse/imports/{id}/items/{detailId}`, `POST /api/warehouse/imports/{id}/complete`, `POST /api/warehouse/imports/{id}/cancel`, `GET /api/warehouse/exports`, `GET /api/warehouse/exports/{id}`.
+- **Hàng lỗi & Lịch sử:** `GET/POST /api/warehouse/defects`, `POST /api/warehouse/defects/{id}/resolve`, `GET /api/warehouse/history`.

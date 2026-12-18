@@ -1,0 +1,28 @@
+@model Website_BánNộiThất.Areas.Admin.ViewModels.Products.ProductViewModel
+
+@{
+    ViewData["Title"] = "Thêm sản phẩm";
+    Layout = "~/Areas/Admin/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <h2 class="fw-bold">Thêm sản phẩm</h2>
+    <p class="text-muted">Tạo sản phẩm nội thất mới cho hệ thống.</p>
+
+    <div class="card shadow-sm border-0 p-4">
+        <form asp-action="Create" method="post">
+            <partial name="_ProductForm" model="Model" />
+
+            <hr class="my-4" />
+
+            <div class="d-flex justify-content-end gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+                <button type="submit" class="btn btn-success">Lưu sản phẩm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

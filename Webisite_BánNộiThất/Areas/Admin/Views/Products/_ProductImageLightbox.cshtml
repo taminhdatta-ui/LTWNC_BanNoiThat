@@ -1,0 +1,136 @@
+<div class="modal fade" id="productImageLightboxModal" tabindex="-1" aria-labelledby="productImageLightboxTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="productImageLightboxTitle">Xem hình ảnh sản phẩm</h5>
+                    <small class="text-muted" id="productImageLightboxCounter"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center bg-light position-relative p-3">
+                <img id="productImageLightboxImg"
+                     src=""
+                     alt="Xem trước hình ảnh"
+                     class="img-fluid rounded shadow-sm bg-white"
+                     style="max-height: 70vh; object-fit: contain;" />
+                <div id="productImageLightboxError" class="alert alert-warning d-none mb-0 mt-3">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    Không thể tải hình ảnh từ đường dẫn này.
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="productImageLightboxPrev">
+                        <i class="bi bi-chevron-left"></i> Ảnh trước
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="productImageLightboxNext">
+                        Ảnh sau <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        if (window.__productLightboxInitialized) return;
+        window.__productLightboxInitialized = true;
+
+        const fallbackSvg = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180">' +
+            '<rect width="240" height="180" fill="#f8f9fa" stroke="#dee2e6" stroke-dasharray="6 4"/>' +
+            '<text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" fill="#6c757d" font-family="Segoe UI, Arial, sans-serif" font-size="13">Không tải được ảnh</text>' +
+            '</svg>'
+        );
+
+        window.__applyProductImageFallback = function (img) {
+            if (!img || img.dataset.fallbackApplied === "1") return;
+            img.dataset.fallbackApplied = "1";
+            img.src = fallbackSvg;
+        };
+
+        let currentItems = [];
+        let currentIndex = 0;
+
+        function renderLightbox() {
+            const imgEl = document.getElementById("productImageLightboxImg");
+            const titleEl = document.getElementById("productImageLightboxTitle");
+            const counterEl = document.getElementById("productImageLightboxCounter");
+            const errorEl = document.getElementById("productImageLightboxError");
+            const prevBtn = document.getElementById("productImageLightboxPrev");
+            const nextBtn = document.getElementById("productImageLightboxNext");
+
+            const item = currentItems[currentIndex];
+            if (!item || !imgEl) return;
+
+            errorEl?.classList.add("d-none");
+            imgEl.classList.remove("d-none");
+            imgEl.onerror = function () {
+                imgEl.classList.add("d-none");
+                errorEl?.classList.remove("d-none");
+            };
+            imgEl.src = item.src;
+            if (titleEl) titleEl.textContent = item.caption || "Xem hình ảnh sản phẩm";
+
+            if (currentItems.length > 1) {
+                if (counterEl) counterEl.textContent = `Ảnh ${currentIndex + 1} / ${currentItems.length}`;
+                prevBtn?.classList.remove("d-none");
+                nextBtn?.classList.remove("d-none");
+            } else {
+                if (counterEl) counterEl.textContent = "";
+                prevBtn?.classList.add("d-none");
+                nextBtn?.classList.add("d-none");
+            }
+        }
+
+        window.openProductImageLightbox = function (triggerEl) {
+            if (!triggerEl) return;
+            const modalEl = document.getElementById("productImageLightboxModal");
+            if (!modalEl || typeof bootstrap === "undefined") return;
+
+            const src = triggerEl.getAttribute("data-lightbox-src");
+            if (!src) return;
+
+            const group = triggerEl.getAttribute("data-lightbox-group");
+            if (group) {
+                const groupEls = Array.from(document.querySelectorAll(`[data-lightbox-group="${CSS.escape(group)}"]`));
+                currentItems = groupEls.map(el => ({
+                    src: el.getAttribute("data-lightbox-src") || "",
+                    caption: el.getAttribute("data-lightbox-caption") || ""
+                })).filter(x => x.src);
+                currentIndex = Math.max(0, groupEls.indexOf(triggerEl));
+            } else {
+                currentItems = [{
+                    src: src,
+                    caption: triggerEl.getAttribute("data-lightbox-caption") || ""
+                }];
+                currentIndex = 0;
+            }
+
+            renderLightbox();
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        };
+
+        document.addEventListener("click", function (event) {
+            const trigger = event.target.closest("[data-lightbox-src]");
+            if (!trigger) return;
+            event.preventDefault();
+            window.openProductImageLightbox(trigger);
+        });
+
+        document.getElementById("productImageLightboxPrev")?.addEventListener("click", function () {
+            if (currentItems.length <= 1) return;
+            currentIndex = (currentIndex - 1 + currentItems.length) % currentItems.length;
+            renderLightbox();
+        });
+
+        document.getElementById("productImageLightboxNext")?.addEventListener("click", function () {
+            if (currentItems.length <= 1) return;
+            currentIndex = (currentIndex + 1) % currentItems.length;
+            renderLightbox();
+        });
+    })();
+</script>

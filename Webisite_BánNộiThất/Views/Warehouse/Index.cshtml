@@ -1,35 +1,182 @@
 @model WarehouseDashboardVm
 @{
-    Layout = "_AdminLayout";
-    ViewData["Title"] = "Cổng nhân viên kho";
-    ViewBag.AdminNav = "warehouse";
+    ViewData["Title"] = "Tổng quan kho";
+    ViewBag.WarehouseNav = "index";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="fn-welcome-banner mb-4">
     <div>
-        <h2 class="fw-bold mb-1">Cổng nhân viên kho</h2>
-        <div class="text-muted small">
-            @(Model.StaffProfile?.Kho?.TenKho ?? "Kho Đà Nẵng") · Chuẩn bị hàng, xuất kho, kiểm kê &amp; nhập kho
+        <div class="small text-uppercase fw-semibold mb-1" style="color:#afccc2;letter-spacing:1.2px;">
+            <i class="bi bi-geo-alt me-1"></i>@Model.WarehouseName
+        </div>
+        <h3>Xin chào, @Model.DisplayName!</h3>
+        <div class="small" style="color:#d8eee4;">
+            Hôm nay có <strong>@Model.PendingOrderCount</strong> đơn hàng cần xử lý,
+            <strong>@Model.LowStockCount</strong> mặt hàng tồn thấp và
+            <strong>@Model.DefectPendingCount</strong> phiếu hàng lỗi đang chờ xử lý.
         </div>
     </div>
-    <button type="button" class="fn-btn-emerald btn-sm py-2 px-3" data-bs-toggle="modal" data-bs-target="#importModal">
-        <i class="bi bi-box-arrow-in-down"></i> Tạo phiếu nhập kho
-    </button>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Orders" class="fn-btn-gold py-2 px-3 rounded-3" style="font-size:14px;">
+            <i class="bi bi-clipboard-check"></i> Xử lý đơn hàng
+        </a>
+        <a asp-action="Imports" class="btn btn-light fw-semibold py-2 px-3 rounded-3" style="font-size:14px;color:#073f33;">
+            <i class="bi bi-box-arrow-in-down me-1"></i> Nhập kho
+        </a>
+    </div>
 </div>
 
+<!-- 4 KPI Cards -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Đơn cần chuẩn bị / xuất</div><div class="fn-kpi-value text-primary">@Model.OrdersToPrepare.Count</div></div><div class="fn-kpi-icon"><i class="bi bi-box-seam"></i></div></div></div>
-    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Tổng SKU đang lưu kho</div><div class="fn-kpi-value">@Model.InventoryItems.Count</div></div><div class="fn-kpi-icon"><i class="bi bi-boxes"></i></div></div></div>
-    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Cảnh báo sắp hết</div><div class="fn-kpi-value text-warning">@Model.InventoryItems.Count(t => t.SoLuongKhaDung <= t.MucTonToiThieu)</div></div><div class="fn-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-exclamation-triangle"></i></div></div></div>
-    <div class="col-6 col-xl-3"><div class="fn-kpi-card"><div><div class="small text-muted">Phiếu xuất gần đây</div><div class="fn-kpi-value">@Model.Issues.Count</div></div><div class="fn-kpi-icon"><i class="bi bi-receipt"></i></div></div></div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="small text-muted">Tổng sản phẩm tồn</div>
+                <div class="fn-kpi-value">@Model.TotalUnitCount.ToString("N0")</div>
+                <div class="small text-muted">Trên @Model.TotalSkuCount SKU</div>
+            </div>
+            <div class="fn-kpi-icon"><i class="bi bi-boxes"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="small text-muted">Đơn cần xử lý</div>
+                <div class="fn-kpi-value text-primary">@Model.PendingOrderCount</div>
+                <div class="small text-muted">Chờ chuẩn bị &amp; xuất kho</div>
+            </div>
+            <div class="fn-kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-box-seam"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="small text-muted">Mặt hàng tồn thấp</div>
+                <div class="fn-kpi-value text-warning">@Model.LowStockCount</div>
+                <div class="small text-muted">Khả dụng ≤ mức tối thiểu</div>
+            </div>
+            <div class="fn-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-exclamation-triangle"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="fn-kpi-card">
+            <div>
+                <div class="small text-muted">Hàng lỗi chờ xử lý</div>
+                <div class="fn-kpi-value text-danger">@Model.DefectPendingCount</div>
+                <div class="small text-muted"><a asp-action="Defects" class="text-decoration-underline text-danger">Xem chi tiết</a></div>
+            </div>
+            <div class="fn-kpi-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-exclamation-octagon"></i></div>
+        </div>
+    </div>
 </div>
 
-<!-- Orders needing preparation & export (UC-KHO01..05) -->
-<div class="fn-card mb-4">
-    <h5 class="fw-bold mb-3"><i class="bi bi-clipboard-check me-2" style="color:#006436;"></i>Đơn hàng cần chuẩn bị &amp; xuất kho</h5>
-    @if (Model.OrdersToPrepare.Count == 0)
+<div class="row g-4 mb-4">
+    <!-- Recent Orders -->
+    <div class="col-lg-7">
+        <div class="fn-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-clipboard-check me-2" style="color:#006436;"></i>Đơn hàng mới nhất cần xử lý</h5>
+                <a asp-action="Orders" class="small fw-semibold" style="color:#006436;">Xem tất cả →</a>
+            </div>
+            @if (Model.RecentOrders.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Hiện không có đơn hàng nào đang chờ kho xử lý.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle small mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Đơn hàng</th>
+                                <th>Khách hàng</th>
+                                <th>Trạng thái</th>
+                                <th class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var o in Model.RecentOrders)
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-action="OrderDetail" asp-route-id="@o.MaDonHang" class="fw-bold" style="color:#006436;">#@o.SoDonHang</a>
+                                        <div class="text-muted" style="font-size:11.5px;">@o.NgayTao.ToString("dd/MM HH:mm")</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@o.TenNguoiNhan</div>
+                                        <div class="text-muted" style="font-size:11.5px;">@o.ChiTiets.Sum(c => c.SoLuong) sản phẩm</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge-pill @OrderWorkflowService.GetOrderStatusBadgeClass(o.TrangThaiDon)">
+                                            @OrderWorkflowService.GetOrderStatusLabel(o.TrangThaiDon)
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <form asp-action="PrepareAndExport" method="post" class="d-inline">
+                                            <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                                            <input type="hidden" name="returnAction" value="Index" />
+                                            <button type="submit" class="btn btn-sm btn-warning fw-semibold rounded-3">
+                                                <i class="bi bi-box-arrow-right me-1"></i>Xuất kho
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Low Stock Alerts -->
+    <div class="col-lg-5">
+        <div class="fn-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle text-warning me-2"></i>Cảnh báo tồn thấp</h5>
+                <a asp-action="Inventory" asp-route-stockFilter="low" class="small fw-semibold" style="color:#006436;">Xem tồn kho →</a>
+            </div>
+            @if (Model.LowStockItems.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">Tất cả mặt hàng đều vượt ngưỡng tồn tối thiểu.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var tk in Model.LowStockItems)
+                    {
+                        var img = tk.SanPham?.HinhAnhs.FirstOrDefault(h => h.LaAnhChinh)?.DuongDanAnh
+                                  ?? $"/images/products/{tk.SanPham?.MaSKU ?? "SF-001"}.jpg";
+                        <div class="d-flex align-items-center justify-content-between gap-3 p-2 rounded-3 border">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <img src="@img" alt="" class="rounded-3 border" style="width:42px;height:42px;object-fit:cover;" />
+                                <div class="min-w-0">
+                                    <div class="fw-semibold small text-truncate">@tk.SanPham?.TenSanPham</div>
+                                    <div class="text-muted" style="font-size:11.5px;">
+                                        @tk.Kho?.TenKho · còn <strong>@tk.SoLuongKhaDung</strong> / tối thiểu @tk.MucTonToiThieu
+                                    </div>
+                                </div>
+                            </div>
+                            <a asp-action="Imports" asp-route-productId="@tk.MaSanPham" class="badge-pill badge-warning text-decoration-none">
+                                Cần nhập
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Recent Warehouse Activity -->
+<div class="fn-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-clock-history me-2" style="color:#006436;"></i>Biến động kho gần đây</h5>
+        <a asp-action="History" class="small fw-semibold" style="color:#006436;">Xem lịch sử đầy đủ →</a>
+    </div>
+    @if (Model.RecentHistories.Count == 0)
     {
-        <div class="text-muted small">Hiện không có đơn hàng nào đang chờ kho xử lý.</div>
+        <div class="text-muted small">Chưa có giao dịch xuất nhập nào.</div>
     }
     else
     {
@@ -37,144 +184,40 @@
             <table class="table align-middle small mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Mã đơn</th>
-                        <th>Ngày đặt</th>
-                        <th>Sản phẩm cần xuất</th>
-                        <th>Trạng thái</th>
-                        <th class="text-end">Thao tác</th>
+                        <th>Thời gian</th>
+                        <th>Loại</th>
+                        <th>Mã SKU</th>
+                        <th>Sản phẩm</th>
+                        <th>Thay đổi</th>
+                        <th>Ghi chú</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var o in Model.OrdersToPrepare)
+                    @foreach (var h in Model.RecentHistories)
                     {
+                        var isDefect = h.LoaiThamChieu != null && h.LoaiThamChieu.StartsWith("DEFECT");
+                        var badgeClass = h.LoaiGiaoDich == "RECEIPT" ? "badge-success"
+                            : h.LoaiGiaoDich == "ISSUE" ? "badge-info"
+                            : isDefect ? "badge-danger"
+                            : "badge-warning";
+                        var typeLabel = h.LoaiGiaoDich == "RECEIPT" ? "Nhập kho"
+                            : h.LoaiGiaoDich == "ISSUE" ? "Xuất kho"
+                            : isDefect ? "Hàng lỗi"
+                            : h.LoaiGiaoDich == "RETURN" ? "Nhập lại"
+                            : "Kiểm kê";
                         <tr>
-                            <td class="fw-bold" style="color:#006436;">#@o.SoDonHang</td>
-                            <td>@o.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
-                            <td>
-                                @foreach (var ct in o.ChiTiets)
-                                {
-                                    <div>• <strong>@ct.TenSanPham</strong> × @ct.SoLuong</div>
-                                }
+                            <td class="text-muted">@h.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td><span class="badge-pill @badgeClass">@typeLabel</span></td>
+                            <td class="fw-semibold">@h.SanPham?.MaSKU</td>
+                            <td>@h.SanPham?.TenSanPham</td>
+                            <td class="fw-bold @(h.SoLuongThayDoi >= 0 ? "text-success" : "text-danger")">
+                                @(h.SoLuongThayDoi > 0 ? "+" : "")@h.SoLuongThayDoi
                             </td>
-                            <td><span class="badge-pill @OrderWorkflowService.GetOrderStatusBadgeClass(o.TrangThaiDon)">@OrderWorkflowService.GetOrderStatusLabel(o.TrangThaiDon)</span></td>
-                            <td class="text-end">
-                                <form asp-action="PrepareAndExport" method="post" class="d-inline">
-                                    <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
-                                    <button type="submit" class="fn-btn-emerald btn-sm py-2 px-3">
-                                        <i class="bi bi-box-arrow-right me-1"></i> Xác nhận đóng gói &amp; Xuất kho
-                                    </button>
-                                </form>
-                            </td>
+                            <td class="text-muted">@h.GhiChu</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
     }
-</div>
-
-<!-- Inventory Table -->
-<div class="fn-card mb-4 p-0 overflow-hidden">
-    <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold mb-0">Tồn kho hiện tại</h5>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle small mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th class="ps-4">Sản phẩm</th>
-                    <th>SKU</th>
-                    <th>Tồn thực tế</th>
-                    <th>Giữ chỗ</th>
-                    <th>Khả dụng</th>
-                    <th>Ngưỡng cảnh báo</th>
-                    <th class="pe-4 text-end">Kiểm kê nhanh</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var tk in Model.InventoryItems)
-                {
-                    bool low = tk.SoLuongKhaDung <= tk.MucTonToiThieu;
-                    <tr>
-                        <td class="ps-4 fw-bold">@tk.SanPham?.TenSanPham</td>
-                        <td class="text-muted">@tk.SanPham?.MaSKU</td>
-                        <td>@tk.SoLuongTon</td>
-                        <td>@tk.SoLuongGiuCho</td>
-                        <td>
-                            <span class="badge-pill @(low ? "badge-warning" : "badge-success")">@tk.SoLuongKhaDung @(low ? "⚠ Sắp hết" : "")</span>
-                        </td>
-                        <td>@tk.MucTonToiThieu</td>
-                        <td class="pe-4 text-end">
-                            <form asp-action="AdjustStock" method="post" class="d-inline-flex gap-1 align-items-center">
-                                <input type="hidden" name="maKho" value="@tk.MaKho" />
-                                <input type="hidden" name="maSanPham" value="@tk.MaSanPham" />
-                                <input type="number" name="newQuantity" value="@tk.SoLuongTon" min="@tk.SoLuongGiuCho" class="form-control form-control-sm" style="width:74px;" />
-                                <button type="submit" class="btn btn-sm btn-outline-success">Lưu</button>
-                            </form>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<!-- Recent Import & Export Slips -->
-<div class="row g-4">
-    <div class="col-lg-6">
-        <div class="fn-card h-100">
-            <h6 class="fw-bold mb-3">Phiếu nhập kho gần đây</h6>
-            @if (!Model.Receipts.Any()) { <div class="text-muted small">Chưa có phiếu nhập nào.</div> }
-            @foreach (var pn in Model.Receipts)
-            {
-                <div class="p-2 border-bottom small d-flex justify-content-between">
-                    <div><strong>@pn.SoPhieuNhap</strong> · @pn.NhaCungCap?.TenNhaCungCap<div class="text-muted">@pn.NgayTao.ToString("dd/MM/yyyy HH:mm")</div></div>
-                    <div class="text-end"><strong style="color:#006436;">@pn.TongTien.ToString("N0")đ</strong><div class="text-success">Hoàn tất</div></div>
-                </div>
-            }
-        </div>
-    </div>
-    <div class="col-lg-6">
-        <div class="fn-card h-100">
-            <h6 class="fw-bold mb-3">Phiếu xuất kho gần đây</h6>
-            @if (!Model.Issues.Any()) { <div class="text-muted small">Chưa có phiếu xuất nào.</div> }
-            @foreach (var px in Model.Issues)
-            {
-                <div class="p-2 border-bottom small d-flex justify-content-between">
-                    <div><strong>@px.SoPhieuXuat</strong> · Đơn #@px.DonHang?.SoDonHang<div class="text-muted">@px.NgayTao.ToString("dd/MM/yyyy HH:mm")</div></div>
-                    <span class="badge-pill badge-success">Đã xuất</span>
-                </div>
-            }
-        </div>
-    </div>
-</div>
-
-<!-- Import Receipt Modal -->
-<div class="modal fade" id="importModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <form asp-action="CreateAndCompleteImport" method="post" class="modal-content rounded-4">
-            <div class="modal-header border-0"><h5 class="modal-title fw-bold">Phiếu nhập kho mới</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body row g-3">
-                <div class="col-12">
-                    <label class="form-label small fw-semibold">Nhà cung cấp</label>
-                    <select name="maNhaCungCap" class="form-select">
-                        @foreach (var s in Model.Suppliers) { <option value="@s.MaNhaCungCap">@s.TenNhaCungCap</option> }
-                    </select>
-                </div>
-                <div class="col-12">
-                    <label class="form-label small fw-semibold">Sản phẩm nhập</label>
-                    <select name="maSanPham" class="form-select">
-                        @foreach (var p in Model.Products) { <option value="@p.MaSanPham">@p.TenSanPham (@p.MaSKU)</option> }
-                    </select>
-                </div>
-                <div class="col-6"><label class="form-label small fw-semibold">Số lượng nhập</label><input name="soLuong" type="number" min="1" value="10" class="form-control" required /></div>
-                <div class="col-6"><label class="form-label small fw-semibold">Đơn giá nhập (đ)</label><input name="donGiaNhap" type="number" min="0" value="3000000" class="form-control" required /></div>
-                <div class="col-12"><label class="form-label small fw-semibold">Ghi chú</label><input name="ghiChu" class="form-control" placeholder="Nhập bổ sung lô hàng mới..." /></div>
-            </div>
-            <div class="modal-footer border-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
-                <button type="submit" class="fn-btn-emerald">Hoàn tất nhập kho</button>
-            </div>
-        </form>
-    </div>
 </div>

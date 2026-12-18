@@ -63,107 +63,6 @@ public class OrderWorkflowService
         await cmd.ExecuteNonQueryAsync();
     }
 
-    public async Task CompleteStockReceiptViaProcedureAsync(int maPhieuNhap, int maNhanVienKho)
-    {
-        var conn = (SqlConnection)_db.Database.GetDbConnection();
-        if (conn.State != ConnectionState.Open)
-            await conn.OpenAsync();
-
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "dbo.sp_HoanTatPhieuNhap";
-        cmd.CommandType = CommandType.StoredProcedure;
-
-        cmd.Parameters.AddWithValue("@MaPhieuNhap", maPhieuNhap);
-        cmd.Parameters.AddWithValue("@MaNhanVienKho", maNhanVienKho);
-
-        await cmd.ExecuteNonQueryAsync();
-    }
-
-    public async Task<(bool Ok, string Message)> PrepareAndExportOrderAsync(int maDonHang, int maNhanVienKho, string? ghiChu)
-    {
-        var order = await _db.DonHangs
-            .Include(o => o.ChiTiets)
-            .Include(o => o.PhieuXuatKho)
-            .FirstOrDefaultAsync(o => o.MaDonHang == maDonHang);
-
-        if (order == null) return (false, "Không tìm thấy đơn hàng.");
-
-        var nvKho = await _db.NhanVienKhos.FirstOrDefaultAsync(n => n.MaNguoiDung == maNhanVienKho);
-        if (nvKho == null) return (false, "Tài khoản không có hồ sơ nhân viên kho.");
-
-        if (order.TrangThaiDon == 1)
-        {
-            await UpdateOrderStatusViaProcedureAsync(maDonHang, 2, maNhanVienKho, "Kho tiếp nhận chuẩn bị hàng");
-        }
-        else if (order.TrangThaiDon != 2)
-        {
-            return (false, "Đơn hàng không ở trạng thái chờ chuẩn bị/xuất kho.");
-        }
-
-        // Check stock availability
-        foreach (var ct in order.ChiTiets)
-        {
-            var tk = await _db.TonKhos.FirstOrDefaultAsync(t => t.MaKho == nvKho.MaKho && t.MaSanPham == ct.MaSanPham);
-            if (tk == null || tk.SoLuongKhaDung < ct.SoLuong)
-                return (false, $"Sản phẩm \"{ct.TenSanPham}\" không đủ tồn kho khả dụng để xuất.");
-        }
-
-        var px = order.PhieuXuatKho;
-        if (px == null)
-        {
-            px = new PhieuXuatKho
-            {
-                SoPhieuXuat = $"PX{DateTime.Now:yyMMddHHmmss}",
-                MaDonHang = maDonHang,
-                MaKho = nvKho.MaKho,
-                NguoiTao = maNhanVienKho,
-                TrangThai = 1,
-                GhiChu = ghiChu ?? "Xuất kho giao đơn hàng",
-                NgayTao = DateTime.Now,
-                NgayXuat = DateTime.Now
-            };
-            _db.PhieuXuatKhos.Add(px);
-            await _db.SaveChangesAsync();
-
-            foreach (var ct in order.ChiTiets)
-            {
-                _db.ChiTietPhieuXuats.Add(new ChiTietPhieuXuat
-                {
-                    MaPhieuXuat = px.MaPhieuXuat,
-                    MaSanPham = ct.MaSanPham,
-                    SoLuong = ct.SoLuong
-                });
-
-                var tk = await _db.TonKhos.FirstAsync(t => t.MaKho == nvKho.MaKho && t.MaSanPham == ct.MaSanPham);
-                tk.SoLuongTon -= ct.SoLuong;
-                tk.NgayCapNhat = DateTime.Now;
-
-                _db.LichSuTonKhos.Add(new LichSuTonKho
-                {
-                    MaKho = nvKho.MaKho,
-                    MaSanPham = ct.MaSanPham,
-                    LoaiGiaoDich = "ISSUE",
-                    SoLuongThayDoi = -ct.SoLuong,
-                    LoaiThamChieu = "STOCK_ISSUE",
-                    MaThamChieu = px.MaPhieuXuat,
-                    NguoiTao = maNhanVienKho,
-                    GhiChu = $"Xuất kho đơn {order.SoDonHang}",
-                    NgayTao = DateTime.Now
-                });
-            }
-            await _db.SaveChangesAsync();
-        }
-        else if (px.TrangThai == 0)
-        {
-            px.TrangThai = 1;
-            px.NgayXuat = DateTime.Now;
-            await _db.SaveChangesAsync();
-        }
-
-        await UpdateOrderStatusViaProcedureAsync(maDonHang, 3, maNhanVienKho, "Đã xuất kho, sẵn sàng bàn giao vận chuyển");
-        return (true, $"Đã xuất kho đơn {order.SoDonHang} thành công.");
-    }
-
     public static string GetOrderStatusLabel(byte status) => status switch
     {
         0 => "Chờ xác nhận",
@@ -197,5 +96,37 @@ public class OrderWorkflowService
         2 => "Thất bại",
         3 => "Đã hoàn tiền",
         _ => "Không rõ"
+    };
+
+    public static string GetReceiptStatusLabel(byte status) => status switch
+    {
+        0 => "Nháp",
+        1 => "Hoàn tất",
+        2 => "Đã hủy",
+        _ => "Không rõ"
+    };
+
+    public static string GetReceiptStatusBadgeClass(byte status) => status switch
+    {
+        0 => "badge-warning",
+        1 => "badge-success",
+        2 => "badge-danger",
+        _ => "badge-muted"
+    };
+
+    public static string GetIssueStatusLabel(byte status) => status switch
+    {
+        0 => "Đang chuẩn bị",
+        1 => "Đã xuất kho",
+        2 => "Đã hủy",
+        _ => "Không rõ"
+    };
+
+    public static string GetIssueStatusBadgeClass(byte status) => status switch
+    {
+        0 => "badge-warning",
+        1 => "badge-success",
+        2 => "badge-danger",
+        _ => "badge-muted"
     };
 }

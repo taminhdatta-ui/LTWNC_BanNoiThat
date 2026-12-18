@@ -1,0 +1,143 @@
+@model WarehouseImportDetailVm
+@{
+    var pn = Model.Receipt;
+    ViewData["Title"] = $"Phiếu nhập {pn.SoPhieuNhap}";
+    ViewBag.WarehouseNav = "imports";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 no-print">
+    <div>
+        <a asp-action="Imports" class="small text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách nhập kho</a>
+        <h2 class="fw-bold mt-1 mb-0">Phiếu nhập kho @pn.SoPhieuNhap</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm rounded-3">
+            <i class="bi bi-printer me-1"></i>In phiếu
+        </button>
+        @if (pn.TrangThai == 0)
+        {
+            <form asp-action="CompleteImport" method="post" class="d-inline">
+                <input type="hidden" name="maPhieuNhap" value="@pn.MaPhieuNhap" />
+                <button type="submit" class="fn-btn-emerald btn-sm py-2 px-3">
+                    <i class="bi bi-check-circle me-1"></i>Hoàn tất nhập kho
+                </button>
+            </form>
+            <form asp-action="CancelImport" method="post" class="d-inline">
+                <input type="hidden" name="maPhieuNhap" value="@pn.MaPhieuNhap" />
+                <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">
+                    <i class="bi bi-x-circle me-1"></i>Hủy phiếu
+                </button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="fn-card mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Chi tiết hàng hóa nhập</h5>
+                <span class="badge-pill @OrderWorkflowService.GetReceiptStatusBadgeClass(pn.TrangThai)">
+                    @OrderWorkflowService.GetReceiptStatusLabel(pn.TrangThai)
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>SKU</th>
+                            <th>Sản phẩm</th>
+                            <th class="text-center">Số lượng</th>
+                            <th class="text-end">Đơn giá nhập</th>
+                            <th class="text-end">Thành tiền</th>
+                            @if (pn.TrangThai == 0)
+                            {
+                                <th class="text-end no-print"></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ct in pn.ChiTiets)
+                        {
+                            <tr>
+                                <td class="text-muted fw-semibold">@ct.SanPham?.MaSKU</td>
+                                <td class="fw-bold">@ct.SanPham?.TenSanPham</td>
+                                <td class="text-center fw-bold">@ct.SoLuong</td>
+                                <td class="text-end">@ct.DonGiaNhap.ToString("N0")đ</td>
+                                <td class="text-end fw-bold" style="color:#006436;">@((ct.SoLuong * ct.DonGiaNhap).ToString("N0"))đ</td>
+                                @if (pn.TrangThai == 0)
+                                {
+                                    <td class="text-end no-print">
+                                        <form asp-action="RemoveImportItem" method="post" class="d-inline">
+                                            <input type="hidden" name="maPhieuNhap" value="@pn.MaPhieuNhap" />
+                                            <input type="hidden" name="maChiTiet" value="@ct.MaChiTiet" />
+                                            <button type="submit" class="btn btn-sm btn-light text-danger"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4" class="text-end fw-bold">Tổng cộng:</td>
+                            <td class="text-end fw-bold fs-6" style="color:#006436;">@pn.TongTien.ToString("N0")đ</td>
+                            @if (pn.TrangThai == 0) { <td class="no-print"></td> }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        @if (pn.TrangThai == 0)
+        {
+            <div class="fn-card no-print">
+                <h6 class="fw-bold mb-3">Thêm sản phẩm vào phiếu nhập nháp</h6>
+                <form asp-action="AddImportItem" method="post" class="row g-2 align-items-end">
+                    <input type="hidden" name="maPhieuNhap" value="@pn.MaPhieuNhap" />
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Sản phẩm</label>
+                        <select name="maSanPham" class="form-select rounded-3">
+                            @foreach (var p in Model.Products)
+                            {
+                                <option value="@p.MaSanPham">@p.TenSanPham (@p.MaSKU)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Số lượng</label>
+                        <input name="soLuong" type="number" min="1" value="5" class="form-control rounded-3" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Đơn giá nhập (đ)</label>
+                        <input name="donGiaNhap" type="number" min="0" value="1500000" class="form-control rounded-3" required />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="fn-btn-emerald w-100 py-2">Thêm</button>
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3">Thông tin phiếu nhập</h5>
+            <div class="small d-flex flex-column gap-2">
+                <div><span class="text-muted">Số phiếu:</span> <strong>@pn.SoPhieuNhap</strong></div>
+                <div><span class="text-muted">Nhà cung cấp:</span> <strong>@pn.NhaCungCap?.TenNhaCungCap</strong></div>
+                <div><span class="text-muted">Kho nhập:</span> <strong>@pn.Kho?.TenKho</strong></div>
+                <div><span class="text-muted">Người tạo:</span> @(pn.NguoiTaoNavigation?.NguoiDung?.HoTen ?? "Nhân viên kho")</div>
+                <div><span class="text-muted">Ngày tạo:</span> @pn.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
+                @if (pn.NgayHoanTat.HasValue)
+                {
+                    <div><span class="text-muted">Ngày hoàn tất:</span> @pn.NgayHoanTat.Value.ToString("dd/MM/yyyy HH:mm")</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(pn.GhiChu))
+                {
+                    <div class="p-2 rounded-3 bg-light"><strong>Ghi chú:</strong> @pn.GhiChu</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

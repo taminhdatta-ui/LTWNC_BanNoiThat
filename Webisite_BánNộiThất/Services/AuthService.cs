@@ -4,12 +4,14 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Website_BánNộiThất.Data;
+using Website_BánNộiThất.Models.Api.Kho;
 using Website_BánNộiThất.Models.Entities;
 
 namespace Website_BánNộiThất.Services;
 
 public class AuthService
 {
+    public const string AccessTokenClaim = "AccessToken";
     private readonly FurniturioDbContext _db;
     private readonly PasswordHasher<NguoiDung> _hasher = new();
 
@@ -88,7 +90,7 @@ public class AuthService
         return (true, null, user);
     }
 
-    public static async Task SignInUserAsync(HttpContext httpContext, NguoiDung user, bool rememberMe)
+    public static async Task SignInUserAsync(HttpContext httpContext, NguoiDung user, bool rememberMe, string? accessToken = null)
     {
         var claims = new List<Claim>
         {
@@ -96,6 +98,30 @@ public class AuthService
             new(ClaimTypes.Name, user.HoTen),
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Role, user.VaiTro?.TenVaiTro ?? "KhachHang")
+        };
+
+        if (!string.IsNullOrEmpty(accessToken))
+            claims.Add(new(AccessTokenClaim, accessToken));
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+        var props = new AuthenticationProperties
+        {
+            IsPersistent = rememberMe,
+            ExpiresUtc = DateTimeOffset.UtcNow.AddDays(rememberMe ? 14 : 1)
+        };
+        await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
+    }
+
+    public static async Task SignInUserAsync(HttpContext httpContext, StaffProfileDto user, string accessToken, bool rememberMe)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.MaNguoiDung.ToString()),
+            new(ClaimTypes.Name, user.HoTen),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.TenVaiTro),
+            new(AccessTokenClaim, accessToken)
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -108,9 +134,27 @@ public class AuthService
         await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, props);
     }
 
+    public static StaffProfileDto MapProfile(NguoiDung user) => new()
+    {
+        MaNguoiDung = user.MaNguoiDung,
+        HoTen = user.HoTen,
+        Email = user.Email,
+        SoDienThoai = user.SoDienThoai,
+        MaNhanVien = user.NhanVienKho?.MaNhanVien ?? "—",
+        ChucVu = user.NhanVienKho?.ChucVu ?? user.VaiTro?.MoTa ?? "Nhân viên kho",
+        MaKho = user.NhanVienKho?.MaKho ?? 0,
+        TenKho = user.NhanVienKho?.Kho?.TenKho ?? "Kho Đà Nẵng",
+        DiaChiKho = user.NhanVienKho?.Kho?.DiaChi ?? "",
+        NgayVaoLam = user.NhanVienKho?.NgayVaoLam,
+        TenVaiTro = user.VaiTro?.TenVaiTro ?? "NhanVienKho"
+    };
+
     public static int? GetCurrentUserId(ClaimsPrincipal user)
     {
         var idStr = user.FindFirstValue(ClaimTypes.NameIdentifier);
         return int.TryParse(idStr, out var id) ? id : null;
     }
+
+    public static string? GetAccessToken(ClaimsPrincipal user) =>
+        user.FindFirstValue(AccessTokenClaim);
 }

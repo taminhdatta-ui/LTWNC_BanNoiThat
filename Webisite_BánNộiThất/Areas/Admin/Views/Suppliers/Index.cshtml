@@ -1,0 +1,184 @@
+@model IEnumerable<Website_BánNộiThất.Areas.Admin.Models.Entities.NhaCungCap>
+
+@{
+    ViewData["Title"] = "Quản lý nhà cung cấp";
+    Layout = "~/Areas/Admin/Views/Shared/_Layout.cshtml";
+
+    int page = ViewBag.Page ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 0;
+    bool? isActive = ViewBag.IsActive as bool?;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Quản lý nhà cung cấp</h2>
+            <p class="text-muted mb-0">Quản lý đối tác cung cấp sản phẩm nội thất.</p>
+        </div>
+        <a asp-action="Create" class="btn btn-success">
+            <i class="bi bi-plus-lg"></i> Thêm nhà cung cấp
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Tổng nhà cung cấp</span>
+                <h3 class="text-success fw-bold mb-0">@ViewBag.TotalSuppliers</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Đang hợp tác</span>
+                <h3 class="text-primary fw-bold mb-0">@ViewBag.ActiveSuppliers</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Ngừng hợp tác</span>
+                <h3 class="text-danger fw-bold mb-0">@ViewBag.InactiveSuppliers</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3 mb-3">
+        <form asp-action="Index" method="get" class="row g-2">
+            <div class="col-md-7">
+                <input type="text"
+                       name="search"
+                       value="@ViewBag.Search"
+                       class="form-control"
+                       placeholder="Tìm theo tên nhà cung cấp, người liên hệ, SĐT, email hoặc địa chỉ..." />
+            </div>
+            <div class="col-md-3">
+                <select name="isActive" class="form-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="true" selected="@(isActive == true)">Đang hoạt động</option>
+                    <option value="false" selected="@(isActive == false)">Ngừng hoạt động</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-success flex-fill">Tìm kiếm</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã NCC</th>
+                        <th>Tên nhà cung cấp</th>
+                        <th>Người liên hệ</th>
+                        <th>Số điện thoại</th>
+                        <th>Email</th>
+                        <th>Sản phẩm</th>
+                        <th>Trạng thái</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>@item.MaNhaCungCap</td>
+                                <td>
+                                    <div class="fw-semibold">@item.TenNhaCungCap</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.DiaChi))
+                                    {
+                                        <div class="small text-muted">@item.DiaChi</div>
+                                    }
+                                </td>
+                                <td>@(item.NguoiLienHe ?? "—")</td>
+                                <td>@(item.SoDienThoai ?? "—")</td>
+                                <td>@(item.Email ?? "—")</td>
+                                <td>
+                                    <span class="badge bg-light text-dark border">@item.SanPhams.Count SP</span>
+                                </td>
+                                <td>
+                                    @if (item.HoatDong)
+                                    {
+                                        <span class="badge bg-success">Hoạt động</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Ngừng hoạt động</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a asp-action="Details" asp-route-id="@item.MaNhaCungCap"
+                                           class="btn btn-sm btn-outline-secondary">Xem</a>
+                                        <a asp-action="Edit" asp-route-id="@item.MaNhaCungCap"
+                                           class="btn btn-sm btn-outline-primary">Sửa</a>
+                                        <a asp-action="Delete" asp-route-id="@item.MaNhaCungCap"
+                                           class="btn btn-sm btn-outline-danger">Xóa</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Không tìm thấy nhà cung cấp nào.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">
+                Tổng @ViewBag.TotalItems nhà cung cấp
+            </small>
+
+            @if (totalPages > 1)
+            {
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(page <= 1 ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page - 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-isActive="@ViewBag.IsActive">Trước</a>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link">@(page) / @(totalPages)</span>
+                        </li>
+                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page + 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-isActive="@ViewBag.IsActive">Sau</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</div>

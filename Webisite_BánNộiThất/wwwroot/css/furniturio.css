@@ -588,6 +588,25 @@ a { text-decoration: none; color: inherit; }
     top: 0;
     height: 100vh;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.fn-admin-sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.fn-admin-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fn-admin-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+}
+
+.fn-admin-sidebar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
 }
 .fn-admin-brand {
     display: flex;
@@ -1197,5 +1216,129 @@ a { text-decoration: none; color: inherit; }
     }
     [data-rec-widget] .fn-rec-stars {
         font-size: 11px;
+    }
+}
+
+
+/* ---------- Warehouse Portal Extensions (synchronized with LTWNC) ---------- */
+.fn-welcome-banner {
+    background: linear-gradient(135deg, #073f33 0%, #11644e 65%, #17533f 100%);
+    color: #ffffff;
+    border-radius: 18px;
+    padding: 24px 28px;
+    box-shadow: var(--f-shadow-md);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.fn-welcome-banner h3 {
+    font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+    font-weight: 700;
+    margin: 0 0 6px;
+}
+
+.fn-stock-bar {
+    height: 7px;
+    width: 110px;
+    background: #e6ece8;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 5px;
+}
+
+.fn-stock-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--f-emerald-800);
+}
+
+.fn-stock-bar > span.low {
+    background: var(--f-gold);
+}
+
+.fn-stock-bar > span.out {
+    background: #dc2626;
+}
+
+.fn-tip-box {
+    margin: 14px 4px 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    color: #d8eee4;
+    line-height: 1.45;
+}
+
+.fn-tip-box strong {
+    color: var(--f-gold);
+    display: block;
+    margin-bottom: 3px;
+}
+
+.fn-mobile-toggle {
+    display: none;
+    border: 1px solid var(--f-border);
+    background: #ffffff;
+    color: var(--f-ink);
+    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+}
+
+.fn-sidebar-backdrop {
+    display: none;
+}
+
+@media (max-width: 991px) {
+    .fn-mobile-toggle {
+        display: inline-flex;
+    }
+
+    body.fn-sidebar-open .fn-admin-sidebar {
+        display: flex;
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 1050;
+        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.25);
+    }
+
+    body.fn-sidebar-open .fn-sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(7, 63, 51, 0.35);
+        z-index: 1040;
+    }
+}
+
+@media print {
+    .fn-admin-sidebar,
+    .fn-admin-topbar,
+    .no-print {
+        display: none !important;
+    }
+
+    .fn-admin-shell,
+    .fn-admin-main,
+    .fn-admin-content {
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+    }
+
+    .fn-card {
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
     }
 }

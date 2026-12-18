@@ -1,0 +1,152 @@
+@model WarehouseOrderDetailVm
+@{
+    var o = Model.Order;
+    ViewData["Title"] = $"Chi tiết đơn #{o.SoDonHang}";
+    ViewBag.WarehouseNav = "orders";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <a asp-action="Orders" class="small text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Quay lại danh sách đơn hàng</a>
+        <h2 class="fw-bold mt-1 mb-0">Đơn hàng #@o.SoDonHang</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <span class="badge-pill @OrderWorkflowService.GetOrderStatusBadgeClass(o.TrangThaiDon) fs-6 px-3 py-2">
+            @OrderWorkflowService.GetOrderStatusLabel(o.TrangThaiDon)
+        </span>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="fn-card mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-box-seam me-2" style="color:#006436;"></i>Sản phẩm cần chuẩn bị (@Model.WarehouseName)</h5>
+            <div class="table-responsive">
+                <table class="table align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th class="text-center">SL đặt</th>
+                            <th class="text-center">Tồn khả dụng</th>
+                            <th class="text-end">Đơn giá</th>
+                            <th class="text-end">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ct in o.ChiTiets)
+                        {
+                            var img = ct.SanPham?.HinhAnhs.FirstOrDefault(h => h.LaAnhChinh)?.DuongDanAnh
+                                      ?? $"/images/products/{ct.SanPham?.MaSKU ?? "SF-001"}.jpg";
+                            int avail = Model.AvailableByProduct.TryGetValue(ct.MaSanPham, out var q) ? q : 0;
+                            bool enough = avail >= ct.SoLuong;
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img src="@img" alt="" class="rounded-3 border" style="width:44px;height:44px;object-fit:cover;" />
+                                        <div>
+                                            <div class="fw-bold">@ct.TenSanPham</div>
+                                            <div class="text-muted" style="font-size:11.5px;">SKU: @ct.SanPham?.MaSKU</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center fw-bold">@ct.SoLuong</td>
+                                <td class="text-center">
+                                    <span class="badge-pill @(enough ? "badge-success" : "badge-danger")">
+                                        @avail @(enough ? "Đủ hàng" : "Thiếu hàng")
+                                    </span>
+                                </td>
+                                <td class="text-end">@ct.DonGia.ToString("N0")đ</td>
+                                <td class="text-end fw-bold">@ct.ThanhTien.ToString("N0")đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3"><i class="bi bi-clock-history me-2" style="color:#006436;"></i>Lịch sử trạng thái đơn</h5>
+            <div class="d-flex flex-column gap-2 small">
+                @foreach (var ls in o.LichSuTrangThais)
+                {
+                    <div class="p-2 rounded-3 border d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge-pill @OrderWorkflowService.GetOrderStatusBadgeClass(ls.TrangThaiMoi)">
+                                @OrderWorkflowService.GetOrderStatusLabel(ls.TrangThaiMoi)
+                            </span>
+                            <span class="ms-2">@ls.GhiChu</span>
+                        </div>
+                        <div class="text-muted">@ls.NgayThayDoi.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="fn-card mb-4">
+            <h5 class="fw-bold mb-3">Thông tin nhận hàng</h5>
+            <div class="small d-flex flex-column gap-2">
+                <div><span class="text-muted">Người nhận:</span> <strong>@o.TenNguoiNhan</strong></div>
+                <div><span class="text-muted">Số điện thoại:</span> <strong>@o.SdtNguoiNhan</strong></div>
+                <div><span class="text-muted">Địa chỉ:</span> @o.DiaChiGiaoHang</div>
+                <div><span class="text-muted">Thanh toán:</span> <span class="badge-pill badge-muted">@o.PhuongThucThanhToan</span> (@OrderWorkflowService.GetPaymentStatusLabel(o.TrangThaiThanhToan))</div>
+                <div><span class="text-muted">Tổng thanh toán:</span> <strong class="fs-6" style="color:#006436;">@o.TongTien.ToString("N0")đ</strong></div>
+                @if (!string.IsNullOrWhiteSpace(o.GhiChu))
+                {
+                    <div class="p-2 rounded-3 bg-light"><strong>Ghi chú khách:</strong> @o.GhiChu</div>
+                }
+            </div>
+        </div>
+
+        <div class="fn-card">
+            <h5 class="fw-bold mb-3">Thao tác kho</h5>
+            @if (o.TrangThaiDon == 1)
+            {
+                <form asp-action="StartPreparing" method="post" class="mb-2">
+                    <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                    <input type="hidden" name="returnAction" value="OrderDetail" />
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Ghi chú chuẩn bị</label>
+                        <input name="ghiChu" class="form-control form-control-sm" placeholder="Kho tiếp nhận lấy hàng..." />
+                    </div>
+                    <button type="submit" class="btn btn-warning w-100 fw-semibold rounded-3 py-2">
+                        <i class="bi bi-hand-index-thumb me-1"></i>Xác nhận chuẩn bị hàng
+                    </button>
+                </form>
+                <form asp-action="PrepareAndExport" method="post">
+                    <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                    <input type="hidden" name="returnAction" value="OrderDetail" />
+                    <button type="submit" class="fn-btn-emerald w-100 py-2">
+                        <i class="bi bi-box-arrow-right me-1"></i>Đóng gói &amp; Xuất kho ngay
+                    </button>
+                </form>
+            }
+            else if (o.TrangThaiDon == 2)
+            {
+                <form asp-action="PrepareAndExport" method="post">
+                    <input type="hidden" name="maDonHang" value="@o.MaDonHang" />
+                    <input type="hidden" name="returnAction" value="OrderDetail" />
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Ghi chú phiếu xuất</label>
+                        <input name="ghiChu" class="form-control form-control-sm" placeholder="Đã kiểm đủ số lượng và đóng gói..." />
+                    </div>
+                    <button type="submit" class="fn-btn-emerald w-100 py-2">
+                        <i class="bi bi-box-arrow-right me-1"></i>Hoàn tất đóng gói &amp; Xuất kho
+                    </button>
+                </form>
+            }
+            else if (o.PhieuXuatKho != null)
+            {
+                <div class="small text-muted mb-3">Đơn hàng đã lập phiếu xuất <strong>@o.PhieuXuatKho.SoPhieuXuat</strong>.</div>
+                <a asp-action="ExportDetail" asp-route-id="@o.PhieuXuatKho.MaPhieuXuat" class="fn-btn-emerald w-100 py-2">
+                    <i class="bi bi-printer me-1"></i>Xem / In phiếu xuất kho
+                </a>
+            }
+            else
+            {
+                <div class="small text-muted">Đơn hàng hiện ở trạng thái @OrderWorkflowService.GetOrderStatusLabel(o.TrangThaiDon).</div>
+            }
+        </div>
+    </div>
+</div>
