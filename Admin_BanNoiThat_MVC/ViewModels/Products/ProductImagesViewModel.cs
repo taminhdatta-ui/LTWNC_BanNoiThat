@@ -22,6 +22,8 @@ public class ProductImagesViewModel
     [Display(Name = "Thứ tự hiển thị")]
     public int ThuTuHienThi { get; set; }
 
+    public string ReturnTo { get; set; } = "Edit";
+
     public List<ProductImageItemViewModel> Images { get; set; } = new();
 }
 

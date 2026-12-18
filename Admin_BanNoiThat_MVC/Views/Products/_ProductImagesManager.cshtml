@@ -1,0 +1,298 @@
+@model Admin_BanNoiThat_MVC.ViewModels.Products.ProductImagesViewModel
+
+@{
+    var imageFormErrors = ViewData.ModelState["ImageForm"]?.Errors;
+    bool startInUrlMode = !string.IsNullOrWhiteSpace(Model.DuongDanAnh) ||
+                          (ViewData.ModelState[nameof(Model.DuongDanAnh)]?.Errors.Count ?? 0) > 0;
+    string returnTo = string.IsNullOrWhiteSpace(Model.ReturnTo) ? "Edit" : Model.ReturnTo;
+}
+
+<div class="card shadow-sm border-0 p-4 mt-4" id="product-images-section">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1">
+                <i class="bi bi-images me-1 text-success"></i>
+                Quản lý hình ảnh sản phẩm
+            </h5>
+            <p class="text-muted small mb-0">
+                Sản phẩm: <strong>@Model.TenSanPham</strong> (@Model.MaSku) — Hiện có <strong>@Model.Images.Count</strong> hình ảnh.
+            </p>
+        </div>
+        <span class="badge bg-light text-dark border">
+            Hỗ trợ: .jpg, .jpeg, .png, .webp (tối đa 5 MB)
+        </span>
+    </div>
+
+    <div class="border rounded-3 p-3 bg-light-subtle mb-4">
+        <h6 class="fw-bold mb-3">Thêm hình ảnh mới</h6>
+
+        @if (imageFormErrors != null && imageFormErrors.Count > 0)
+        {
+            <div class="alert alert-danger py-2">
+                @foreach (var err in imageFormErrors)
+                {
+                    <div>@err.ErrorMessage</div>
+                }
+            </div>
+        }
+
+        <form asp-action="AddImage" method="post" enctype="multipart/form-data" id="addProductImageForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="MaSanPham" />
+            <input type="hidden" asp-for="ReturnTo" value="@returnTo" />
+
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="btn-group w-100 mb-3" role="group" aria-label="Chọn nguồn ảnh">
+                        <input type="radio"
+                               class="btn-check"
+                               name="imageSourceMode"
+                               id="imageModeFile"
+                               value="file"
+                               autocomplete="off"
+                               checked="@(!startInUrlMode)" />
+                        <label class="btn btn-outline-success" for="imageModeFile">
+                            <i class="bi bi-upload me-1"></i> Tải ảnh từ máy tính
+                        </label>
+
+                        <input type="radio"
+                               class="btn-check"
+                               name="imageSourceMode"
+                               id="imageModeUrl"
+                               value="url"
+                               autocomplete="off"
+                               checked="@startInUrlMode" />
+                        <label class="btn btn-outline-success" for="imageModeUrl">
+                            <i class="bi bi-link-45deg me-1"></i> Nhập URL / đường dẫn ảnh
+                        </label>
+                    </div>
+
+                    <div id="uploadFileGroup" class="mb-3 @(startInUrlMode ? "d-none" : "")">
+                        <label asp-for="UploadFile" class="form-label fw-semibold"></label>
+                        <input asp-for="UploadFile"
+                               type="file"
+                               class="form-control"
+                               id="productUploadFileInput"
+                               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+                        <div class="form-text">
+                            Chỉ chấp nhận ảnh .jpg, .jpeg, .png, .webp có dung lượng tối đa 5 MB. Tên file sẽ được đổi tự động để tránh trùng lặp.
+                        </div>
+                        <span asp-validation-for="UploadFile" class="text-danger small d-block mt-1"></span>
+                        <div id="clientUploadFileError" class="text-danger small mt-1 d-none"></div>
+                    </div>
+
+                    <div id="imageUrlGroup" class="mb-3 @(startInUrlMode ? "" : "d-none")">
+                        <label asp-for="DuongDanAnh" class="form-label fw-semibold"></label>
+                        <input asp-for="DuongDanAnh"
+                               type="text"
+                               class="form-control"
+                               id="productImageUrlInput"
+                               placeholder="https://example.com/anh-san-pham.jpg hoặc /images/products/ten-anh.jpg" />
+                        <div class="form-text">
+                            Đường dẫn phải bắt đầu bằng <code>/</code>, <code>http://</code> hoặc <code>https://</code> (tối đa 500 ký tự).
+                        </div>
+                        <span asp-validation-for="DuongDanAnh" class="text-danger small d-block mt-1"></span>
+                        <div id="clientImageUrlError" class="text-danger small mt-1 d-none"></div>
+                    </div>
+
+                    <div class="row g-3 align-items-center mb-3">
+                        <div class="col-sm-5">
+                            <label asp-for="ThuTuHienThi" class="form-label fw-semibold"></label>
+                            <input asp-for="ThuTuHienThi" type="number" min="0" class="form-control" />
+                            <span asp-validation-for="ThuTuHienThi" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-sm-7">
+                            <div class="form-check mt-sm-4">
+                                <input asp-for="LaAnhChinh" class="form-check-input" />
+                                <label asp-for="LaAnhChinh" class="form-check-label fw-semibold">
+                                    Đặt làm ảnh chính của sản phẩm
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-success" id="submitAddImageBtn">
+                            <i class="bi bi-plus-circle me-1"></i> Thêm hình ảnh
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="resetAddImagePreviewBtn">
+                            Xóa lựa chọn
+                        </button>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <label class="form-label fw-semibold">Xem trước ảnh trước khi lưu</label>
+                    <div class="image-preview-box" id="newImagePreviewBox">
+                        <div id="newImagePreviewPlaceholder" class="text-muted">
+                            <i class="bi bi-image fs-1 d-block mb-2"></i>
+                            <div class="fw-semibold">Chưa có ảnh xem trước</div>
+                            <div class="small">Chọn file từ máy tính hoặc nhập URL để xem trước tại đây.</div>
+                        </div>
+                        <img id="newImagePreviewImg"
+                             src=""
+                             alt="Xem trước hình ảnh"
+                             class="d-none shadow-sm"
+                             style="cursor: zoom-in;"
+                             data-lightbox-caption="Xem trước ảnh mới" />
+                        <div id="newImagePreviewMeta" class="small text-muted mt-2 d-none"></div>
+                        <div id="newImagePreviewWarning" class="small text-danger mt-2 d-none"></div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Danh sách ảnh hiện có (@Model.Images.Count)</h6>
+        @if (Model.Images.Count > 1)
+        {
+            <span class="text-muted small">
+                Nhấn nút mũi tên hoặc nhập số thứ tự để sắp xếp thứ tự hiển thị.
+            </span>
+        }
+    </div>
+
+    @if (Model.Images.Count == 0)
+    {
+        <div class="border rounded-3 p-4 text-center text-muted bg-light">
+            <i class="bi bi-images fs-1 d-block mb-2"></i>
+            <div class="fw-semibold">Sản phẩm chưa có hình ảnh nào.</div>
+            <div class="small">Ảnh đầu tiên được thêm sẽ tự động được đặt làm ảnh chính.</div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @for (int i = 0; i < Model.Images.Count; i++)
+            {
+                var img = Model.Images[i];
+                bool isUploaded = img.DuongDanAnh.StartsWith("/images/products/", StringComparison.OrdinalIgnoreCase);
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="product-edit-image-card h-100 d-flex flex-column @(img.LaAnhChinh ? "is-main" : "")">
+                        <div class="product-edit-image-thumb-wrap"
+                             data-lightbox-src="@img.DuongDanAnh"
+                             data-lightbox-caption="@($"{Model.TenSanPham} - {(img.LaAnhChinh ? "Ảnh chính" : $"Ảnh thứ tự #{img.ThuTuHienThi}")}")"
+                             data-lightbox-group="edit-gallery">
+                            <img src="@img.DuongDanAnh"
+                                 alt="@Model.TenSanPham"
+                                 onerror="window.__applyProductImageFallback && window.__applyProductImageFallback(this)" />
+
+                            <span class="position-absolute top-0 start-0 m-2 badge @(img.LaAnhChinh ? "bg-success" : "bg-secondary")">
+                                @(img.LaAnhChinh ? "Ảnh chính" : "Ảnh phụ")
+                            </span>
+
+                            <span class="position-absolute top-0 end-0 m-2 badge bg-dark bg-opacity-75">
+                                Thứ tự: @img.ThuTuHienThi
+                            </span>
+                        </div>
+
+                        <div class="p-3 d-flex flex-column flex-grow-1 gap-2">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <span class="badge @(isUploaded ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-light text-dark border")">
+                                    @(isUploaded ? "Ảnh tải lên" : "URL / Đường dẫn")
+                                </span>
+                                <button type="button"
+                                        class="btn btn-sm btn-link text-decoration-none p-0"
+                                        data-lightbox-src="@img.DuongDanAnh"
+                                        data-lightbox-caption="@($"{Model.TenSanPham} - {(img.LaAnhChinh ? "Ảnh chính" : $"Ảnh thứ tự #{img.ThuTuHienThi}")}")"
+                                        data-lightbox-group="edit-gallery">
+                                    <i class="bi bi-arrows-fullscreen"></i> Phóng to
+                                </button>
+                            </div>
+
+                            <div class="small text-muted text-truncate" title="@img.DuongDanAnh">
+                                <code>@img.DuongDanAnh</code>
+                            </div>
+
+                            <div class="mt-auto pt-2 border-top d-flex flex-column gap-2">
+                                <form asp-action="UpdateImageOrder" method="post" class="d-flex align-items-center gap-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@Model.MaSanPham" />
+                                    <input type="hidden" name="imageId" value="@img.MaHinhAnh" />
+                                    <input type="hidden" name="returnTo" value="@returnTo" />
+
+                                    <label class="small text-muted text-nowrap me-1" for="order_@img.MaHinhAnh">Thứ tự:</label>
+                                    <input type="number"
+                                           id="order_@img.MaHinhAnh"
+                                           name="thuTuHienThi"
+                                           value="@img.ThuTuHienThi"
+                                           min="0"
+                                           class="form-control form-control-sm"
+                                           style="max-width: 85px;" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Lưu</button>
+                                </form>
+
+                                <div class="d-flex flex-wrap gap-1 justify-content-between align-items-center">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Sắp xếp nhanh">
+                                        <form asp-action="MoveImageOrder" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@Model.MaSanPham" />
+                                            <input type="hidden" name="imageId" value="@img.MaHinhAnh" />
+                                            <input type="hidden" name="direction" value="up" />
+                                            <input type="hidden" name="returnTo" value="@returnTo" />
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-secondary"
+                                                    title="Đưa lên trước"
+                                                    disabled="@(i == 0)">
+                                                <i class="bi bi-arrow-up"></i>
+                                            </button>
+                                        </form>
+                                        <form asp-action="MoveImageOrder" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@Model.MaSanPham" />
+                                            <input type="hidden" name="imageId" value="@img.MaHinhAnh" />
+                                            <input type="hidden" name="direction" value="down" />
+                                            <input type="hidden" name="returnTo" value="@returnTo" />
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-secondary"
+                                                    title="Đưa xuống sau"
+                                                    disabled="@(i == Model.Images.Count - 1)">
+                                                <i class="bi bi-arrow-down"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+
+                                    <div class="d-flex gap-1">
+                                        @if (!img.LaAnhChinh)
+                                        {
+                                            <form asp-action="SetMainImage" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@Model.MaSanPham" />
+                                                <input type="hidden" name="imageId" value="@img.MaHinhAnh" />
+                                                <input type="hidden" name="returnTo" value="@returnTo" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                                    <i class="bi bi-star me-1"></i> Đặt ảnh chính
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="btn btn-sm btn-success disabled">
+                                                <i class="bi bi-star-fill me-1"></i> Ảnh chính
+                                            </span>
+                                        }
+
+                                        <form asp-action="DeleteImage" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@Model.MaSanPham" />
+                                            <input type="hidden" name="imageId" value="@img.MaHinhAnh" />
+                                            <input type="hidden" name="returnTo" value="@returnTo" />
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    onclick="return confirm('Bạn có chắc chắn muốn xóa hình ảnh này?');">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

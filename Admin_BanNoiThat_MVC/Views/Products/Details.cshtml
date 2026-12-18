@@ -3,144 +3,241 @@
 @{
     ViewData["Title"] = "Chi tiết sản phẩm";
     Layout = "~/Views/Shared/_Layout.cshtml";
+
+    var orderedImages = Model.HinhAnhSanPhams
+        .OrderByDescending(x => x.LaAnhChinh)
+        .ThenBy(x => x.ThuTuHienThi)
+        .ThenBy(x => x.MaHinhAnh)
+        .ToList();
+    var mainImage = orderedImages.FirstOrDefault();
+    var secondaryImages = orderedImages.Skip(1).ToList();
 }
 
 <div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
-            <h2 class="fw-bold">Chi tiết sản phẩm</h2>
-            <p class="text-muted">Thông tin sản phẩm #@Model.MaSanPham.</p>
+            <h2 class="fw-bold mb-1">Chi tiết sản phẩm</h2>
+            <p class="text-muted mb-0">Thông tin sản phẩm #@Model.MaSanPham.</p>
         </div>
-        <div>
+        <div class="d-flex gap-2">
             <a asp-action="Edit" asp-route-id="@Model.MaSanPham" class="btn btn-primary">Chỉnh sửa</a>
             <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 p-4">
-        <h5 class="fw-bold mb-4">Thông tin cơ bản</h5>
-        <div class="row g-4">
-            <div class="col-md-6">
-                <small class="text-muted">Mã sản phẩm</small>
-                <div class="fw-semibold">@Model.MaSanPham</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Mã SKU</small>
-                <div class="fw-semibold">@Model.MaSku</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Tên sản phẩm</small>
-                <div class="fw-semibold">@Model.TenSanPham</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Đường dẫn</small>
-                <div class="fw-semibold">@Model.DuongDan</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Danh mục</small>
-                <div class="fw-semibold">@Model.MaDanhMucNavigation?.TenDanhMuc</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Nhà cung cấp</small>
-                <div class="fw-semibold">
-                    @(Model.MaNhaCungCapNavigation?.TenNhaCungCap ?? "Không có")
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Hình ảnh sản phẩm</h5>
+                    <a asp-action="Edit"
+                       asp-route-id="@Model.MaSanPham"
+                       asp-fragment="product-images-section"
+                       class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-images me-1"></i> Quản lý ảnh
+                    </a>
                 </div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Chất liệu</small>
-                <div class="fw-semibold">@(Model.ChatLieu ?? "Chưa cập nhật")</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Màu sắc</small>
-                <div class="fw-semibold">@(Model.MauSac ?? "Chưa cập nhật")</div>
-            </div>
-        </div>
 
-        <hr class="my-4" />
+                @if (mainImage != null)
+                {
+                    <div class="product-main-stage mb-3"
+                         data-lightbox-src="@mainImage.DuongDanAnh"
+                         data-lightbox-caption="@($"{Model.TenSanPham} - {(mainImage.LaAnhChinh ? "Ảnh chính" : $"Ảnh #{mainImage.ThuTuHienThi}")}")"
+                         data-lightbox-group="details-gallery"
+                         title="Nhấn để xem ảnh lớn hơn">
+                        <img src="@mainImage.DuongDanAnh"
+                             alt="@Model.TenSanPham"
+                             onerror="window.__applyProductImageFallback && window.__applyProductImageFallback(this)" />
+                        <span class="position-absolute top-0 start-0 m-2 badge @(mainImage.LaAnhChinh ? "bg-success" : "bg-secondary")">
+                            @(mainImage.LaAnhChinh ? "Ảnh chính" : "Ảnh đại diện")
+                        </span>
+                        <span class="position-absolute bottom-0 end-0 m-2 badge bg-dark bg-opacity-75">
+                            <i class="bi bi-arrows-fullscreen me-1"></i> Nhấn để phóng to
+                        </span>
+                    </div>
 
-        <h5 class="fw-bold mb-4">Kích thước và bảo hành</h5>
-        <div class="row g-4">
-            <div class="col-md-3">
-                <small class="text-muted">Chiều dài</small>
-                <div class="fw-semibold">@(Model.ChieuDaiCm?.ToString("N2") ?? "—") cm</div>
-            </div>
-            <div class="col-md-3">
-                <small class="text-muted">Chiều rộng</small>
-                <div class="fw-semibold">@(Model.ChieuRongCm?.ToString("N2") ?? "—") cm</div>
-            </div>
-            <div class="col-md-3">
-                <small class="text-muted">Chiều cao</small>
-                <div class="fw-semibold">@(Model.ChieuCaoCm?.ToString("N2") ?? "—") cm</div>
-            </div>
-            <div class="col-md-3">
-                <small class="text-muted">Cân nặng</small>
-                <div class="fw-semibold">@(Model.CanNangKg?.ToString("N2") ?? "—") kg</div>
-            </div>
-            <div class="col-md-3">
-                <small class="text-muted">Bảo hành</small>
-                <div class="fw-semibold">@Model.BaoHanhThang tháng</div>
-            </div>
-        </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="fw-semibold text-muted">
+                            Ảnh phụ (@secondaryImages.Count)
+                        </small>
+                        <small class="text-muted">Tổng: @orderedImages.Count ảnh</small>
+                    </div>
 
-        <hr class="my-4" />
-
-        <h5 class="fw-bold mb-4">Thông tin giá</h5>
-        <div class="row g-4">
-            <div class="col-md-4">
-                <small class="text-muted">Giá nhập</small>
-                <div class="fw-semibold">@Model.GiaNhap.ToString("N0") đ</div>
-            </div>
-            <div class="col-md-4">
-                <small class="text-muted">Giá bán</small>
-                <div class="fw-semibold text-success">@Model.GiaBan.ToString("N0") đ</div>
-            </div>
-            <div class="col-md-4">
-                <small class="text-muted">Phần trăm giảm</small>
-                <div class="fw-semibold">@Model.PhanTramGiam.ToString("0.##")%</div>
-            </div>
-            <div class="col-md-4">
-                <small class="text-muted">Giá bán cuối</small>
-                <div class="fw-bold text-success">
-                    @((Model.GiaBanCuoi ?? Model.GiaBan).ToString("N0")) đ
-                </div>
-            </div>
-        </div>
-
-        <hr class="my-4" />
-
-        <h5 class="fw-bold mb-3">Thông tin khác</h5>
-        <div class="row g-3">
-            <div class="col-md-6">
-                <small class="text-muted">Trạng thái</small>
-                <div>
-                    @if (Model.TrangThai == 1)
+                    @if (secondaryImages.Count > 0)
                     {
-                        <span class="badge bg-success">Đang bán</span>
-                    }
-                    else if (Model.TrangThai == 2)
-                    {
-                        <span class="badge bg-danger">Ngừng kinh doanh</span>
+                        <div class="row g-2">
+                            @foreach (var img in secondaryImages)
+                            {
+                                <div class="col-4 col-sm-3">
+                                    <div class="product-gallery-thumb"
+                                         data-lightbox-src="@img.DuongDanAnh"
+                                         data-lightbox-caption="@($"{Model.TenSanPham} - Ảnh thứ tự #{img.ThuTuHienThi}")"
+                                         data-lightbox-group="details-gallery"
+                                         title="Nhấn để xem ảnh lớn hơn">
+                                        <img src="@img.DuongDanAnh"
+                                             alt="@Model.TenSanPham"
+                                             onerror="window.__applyProductImageFallback && window.__applyProductImageFallback(this)" />
+                                        <span class="position-absolute bottom-0 end-0 m-1 badge bg-dark bg-opacity-75">
+                                            #@img.ThuTuHienThi
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
                     }
                     else
                     {
-                        <span class="badge bg-secondary">Đang ẩn</span>
+                        <div class="text-muted small border rounded p-3 bg-light text-center">
+                            Chưa có ảnh phụ cho sản phẩm này.
+                        </div>
                     }
+                }
+                else
+                {
+                    <div class="border rounded-3 p-5 text-center text-muted bg-light my-auto">
+                        <i class="bi bi-image fs-1 d-block mb-2"></i>
+                        <div class="fw-semibold mb-1">Sản phẩm chưa có hình ảnh</div>
+                        <p class="small mb-3">Hãy thêm ảnh để hiển thị trên danh sách và trang chi tiết.</p>
+                        <a asp-action="Edit"
+                           asp-route-id="@Model.MaSanPham"
+                           asp-fragment="product-images-section"
+                           class="btn btn-sm btn-success">
+                            <i class="bi bi-plus-circle me-1"></i> Thêm hình ảnh
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 p-4 h-100">
+                <h5 class="fw-bold mb-4">Thông tin cơ bản</h5>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <small class="text-muted">Mã sản phẩm</small>
+                        <div class="fw-semibold">@Model.MaSanPham</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Mã SKU</small>
+                        <div class="fw-semibold">@Model.MaSku</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Tên sản phẩm</small>
+                        <div class="fw-semibold">@Model.TenSanPham</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Đường dẫn</small>
+                        <div class="fw-semibold">@Model.DuongDan</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Danh mục</small>
+                        <div class="fw-semibold">@Model.MaDanhMucNavigation?.TenDanhMuc</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Nhà cung cấp</small>
+                        <div class="fw-semibold">
+                            @(Model.MaNhaCungCapNavigation?.TenNhaCungCap ?? "Không có")
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Chất liệu</small>
+                        <div class="fw-semibold">@(Model.ChatLieu ?? "Chưa cập nhật")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Màu sắc</small>
+                        <div class="fw-semibold">@(Model.MauSac ?? "Chưa cập nhật")</div>
+                    </div>
                 </div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Ngày tạo</small>
-                <div class="fw-semibold">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
-            </div>
-            <div class="col-md-6">
-                <small class="text-muted">Ngày cập nhật</small>
-                <div class="fw-semibold">
-                    @(Model.NgayCapNhat?.ToString("dd/MM/yyyy HH:mm") ?? "Chưa cập nhật")
+
+                <hr class="my-4" />
+
+                <h5 class="fw-bold mb-4">Kích thước và bảo hành</h5>
+                <div class="row g-4">
+                    <div class="col-md-3">
+                        <small class="text-muted">Chiều dài</small>
+                        <div class="fw-semibold">@(Model.ChieuDaiCm?.ToString("N2") ?? "—") cm</div>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">Chiều rộng</small>
+                        <div class="fw-semibold">@(Model.ChieuRongCm?.ToString("N2") ?? "—") cm</div>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">Chiều cao</small>
+                        <div class="fw-semibold">@(Model.ChieuCaoCm?.ToString("N2") ?? "—") cm</div>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">Cân nặng</small>
+                        <div class="fw-semibold">@(Model.CanNangKg?.ToString("N2") ?? "—") kg</div>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">Bảo hành</small>
+                        <div class="fw-semibold">@Model.BaoHanhThang tháng</div>
+                    </div>
                 </div>
-            </div>
-            <div class="col-12">
-                <small class="text-muted">Mô tả</small>
-                <p class="mb-0">@(Model.MoTa ?? "Chưa có mô tả")</p>
+
+                <hr class="my-4" />
+
+                <h5 class="fw-bold mb-4">Thông tin giá</h5>
+                <div class="row g-4">
+                    <div class="col-md-4">
+                        <small class="text-muted">Giá nhập</small>
+                        <div class="fw-semibold">@Model.GiaNhap.ToString("N0") đ</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">Giá bán</small>
+                        <div class="fw-semibold text-success">@Model.GiaBan.ToString("N0") đ</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">Phần trăm giảm</small>
+                        <div class="fw-semibold">@Model.PhanTramGiam.ToString("0.##")%</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">Giá bán cuối</small>
+                        <div class="fw-bold text-success">
+                            @((Model.GiaBanCuoi ?? Model.GiaBan).ToString("N0")) đ
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-4" />
+
+                <h5 class="fw-bold mb-3">Thông tin khác</h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <small class="text-muted">Trạng thái</small>
+                        <div>
+                            @if (Model.TrangThai == 1)
+                            {
+                                <span class="badge bg-success">Đang bán</span>
+                            }
+                            else if (Model.TrangThai == 2)
+                            {
+                                <span class="badge bg-danger">Ngừng kinh doanh</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Đang ẩn</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Ngày tạo</small>
+                        <div class="fw-semibold">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Ngày cập nhật</small>
+                        <div class="fw-semibold">
+                            @(Model.NgayCapNhat?.ToString("dd/MM/yyyy HH:mm") ?? "Chưa cập nhật")
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <small class="text-muted">Mô tả</small>
+                        <p class="mb-0">@(Model.MoTa ?? "Chưa có mô tả")</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
+
+<partial name="_ProductImageLightbox" />

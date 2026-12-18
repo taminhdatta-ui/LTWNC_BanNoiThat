@@ -1,0 +1,120 @@
+@model Admin_BanNoiThat_MVC.Models.Entities.DanhGium
+
+@{
+    ViewData["Title"] = "Chi tiết đánh giá";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var customer = Model.MaKhachHangNavigation?.MaNguoiDungNavigation;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Chi tiết đánh giá</h2>
+            <p class="text-muted mb-0">Thông tin chi tiết đánh giá #@Model.MaDanhGia.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <form asp-action="ToggleVisibility" asp-route-id="@Model.MaDanhGia" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@Url.Action("Details", new { id = Model.MaDanhGia })" />
+                <button type="submit"
+                        class="btn @(Model.HienThi ? "btn-outline-warning" : "btn-success")"
+                        onclick="return confirm('@(Model.HienThi ? "Xác nhận ẩn đánh giá này khỏi trang bán hàng?" : "Xác nhận hiển thị lại đánh giá này?")');">
+                    @(Model.HienThi ? "Ẩn đánh giá" : "Hiển thị đánh giá")
+                </button>
+            </form>
+            <a asp-action="Delete" asp-route-id="@Model.MaDanhGia" class="btn btn-outline-danger">Xóa</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5 class="fw-bold mb-4">Thông tin người đánh giá &amp; sản phẩm</h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <small class="text-muted">Khách hàng</small>
+                        <div class="fw-semibold">@(customer?.HoTen ?? "Khách hàng")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Email</small>
+                        <div class="fw-semibold">@(customer?.Email ?? "—")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Số điện thoại</small>
+                        <div class="fw-semibold">@(customer?.SoDienThoai ?? "—")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-muted">Thời gian đánh giá</small>
+                        <div class="fw-semibold">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                    <div class="col-12">
+                        <hr class="my-2" />
+                    </div>
+                    <div class="col-md-8">
+                        <small class="text-muted">Sản phẩm</small>
+                        <div class="fw-semibold">
+                            <a asp-controller="Products" asp-action="Details" asp-route-id="@Model.MaSanPham" class="text-decoration-none">
+                                @Model.MaSanPhamNavigation?.TenSanPham
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">Mã SKU</small>
+                        <div class="fw-semibold">@Model.MaSanPhamNavigation?.MaSku</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5 class="fw-bold mb-4">Nội dung đánh giá của khách hàng</h5>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <small class="text-muted d-block">Mức đánh giá</small>
+                        <span class="text-warning fs-5">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                <i class="bi @(i <= Model.SoSao ? "bi-star-fill" : "bi-star")"></i>
+                            }
+                        </span>
+                        <span class="fw-bold ms-2">@Model.SoSao / 5 sao</span>
+                    </div>
+
+                    <div>
+                        @if (Model.HienThi)
+                        {
+                            <span class="badge bg-success fs-6">Đang hiển thị</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary fs-6">Đang ẩn</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="border rounded-3 p-3 bg-light">
+                    <small class="text-muted d-block mb-1">Bình luận gốc (chỉ đọc)</small>
+                    @if (!string.IsNullOrWhiteSpace(Model.BinhLuan))
+                    {
+                        <p class="mb-0">@Model.BinhLuan</p>
+                    }
+                    else
+                    {
+                        <p class="mb-0 text-muted fst-italic">Khách hàng không để lại nội dung bình luận.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

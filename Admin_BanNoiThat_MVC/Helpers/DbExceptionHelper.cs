@@ -26,6 +26,12 @@ public static class DbExceptionHelper
                     return "Đường dẫn sản phẩm đã tồn tại trong hệ thống.";
                 if (sqlEx.Message.Contains("UQ_DanhMuc_DuongDan", StringComparison.OrdinalIgnoreCase))
                     return "Đường dẫn danh mục đã tồn tại trong hệ thống.";
+                if (sqlEx.Message.Contains("UX_HinhAnhSanPham_AnhChinh_MoiSanPham", StringComparison.OrdinalIgnoreCase))
+                    return "Mỗi sản phẩm chỉ được có một ảnh chính.";
+                if (sqlEx.Message.Contains("UQ_KhuyenMai_Ma", StringComparison.OrdinalIgnoreCase))
+                    return "Mã khuyến mãi đã tồn tại trong hệ thống.";
+                if (sqlEx.Message.Contains("UQ_DanhGia_SanPham_KhachHang", StringComparison.OrdinalIgnoreCase))
+                    return "Khách hàng này đã đánh giá sản phẩm này.";
                 return "Dữ liệu bị trùng lặp với bản ghi đã có trong hệ thống.";
 
             case 547:
@@ -43,6 +49,14 @@ public static class DbExceptionHelper
                     return "Số điện thoại không đúng định dạng (9-15 ký tự số).";
                 if (sqlEx.Message.Contains("CK_NguoiDung_Email", StringComparison.OrdinalIgnoreCase))
                     return "Email không đúng định dạng hợp lệ.";
+                if (sqlEx.Message.Contains("CK_KhuyenMai_Ngay", StringComparison.OrdinalIgnoreCase))
+                    return "Ngày kết thúc phải lớn hơn ngày bắt đầu.";
+                if (sqlEx.Message.Contains("CK_KhuyenMai_GiaTri", StringComparison.OrdinalIgnoreCase))
+                    return "Giá trị giảm phải lớn hơn 0 (và tối đa 100 nếu giảm theo phần trăm).";
+                if (sqlEx.Message.Contains("CK_KhuyenMai_SuDung", StringComparison.OrdinalIgnoreCase))
+                    return "Giới hạn sử dụng phải lớn hơn 0 và không nhỏ hơn số lượt đã sử dụng.";
+                if (sqlEx.Message.Contains("CK_KhuyenMai_", StringComparison.OrdinalIgnoreCase))
+                    return "Thông tin khuyến mãi vi phạm ràng buộc kiểm tra của cơ sở dữ liệu.";
 
                 return "Dữ liệu vi phạm ràng buộc toàn vẹn của cơ sở dữ liệu.";
 

@@ -74,6 +74,7 @@
                 <thead class="table-light">
                     <tr>
                         <th>Mã SP</th>
+                        <th>Ảnh</th>
                         <th>Sản phẩm</th>
                         <th>SKU</th>
                         <th>Danh mục</th>
@@ -89,8 +90,32 @@
                     {
                         @foreach (var item in Model)
                         {
+                            var mainImage = item.HinhAnhSanPhams
+                                .OrderByDescending(x => x.LaAnhChinh)
+                                .ThenBy(x => x.ThuTuHienThi)
+                                .ThenBy(x => x.MaHinhAnh)
+                                .FirstOrDefault();
+
                             <tr>
                                 <td>@item.MaSanPham</td>
+                                <td>
+                                    @if (mainImage != null)
+                                    {
+                                        <img src="@mainImage.DuongDanAnh"
+                                             alt="@item.TenSanPham"
+                                             class="product-list-thumb"
+                                             data-lightbox-src="@mainImage.DuongDanAnh"
+                                             data-lightbox-caption="@($"{item.TenSanPham} ({item.MaSku})")"
+                                             title="@(mainImage.LaAnhChinh ? "Ảnh chính - Nhấn để xem lớn hơn" : "Nhấn để xem lớn hơn")"
+                                             onerror="window.__applyProductImageFallback && window.__applyProductImageFallback(this)" />
+                                    }
+                                    else
+                                    {
+                                        <span class="product-list-thumb-empty" title="Sản phẩm chưa có ảnh">
+                                            <i class="bi bi-image"></i>
+                                        </span>
+                                    }
+                                </td>
                                 <td>
                                     <strong>@item.TenSanPham</strong>
                                     <div class="small text-muted">@item.ChatLieu</div>
@@ -132,7 +157,7 @@
                     else
                     {
                         <tr>
-                            <td colspan="9" class="text-center text-muted py-4">
+                            <td colspan="10" class="text-center text-muted py-4">
                                 Không tìm thấy sản phẩm.
                             </td>
                         </tr>
@@ -146,3 +171,5 @@
         </div>
     </div>
 </div>
+
+<partial name="_ProductImageLightbox" />

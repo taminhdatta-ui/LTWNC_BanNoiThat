@@ -82,43 +82,30 @@
                     <span>Người dùng</span>
                 </a>
 
-                <a asp-controller="Dashboard" asp-action="ComingSoon" asp-route-feature="Khuyến mãi"
-                   class="sidebar-link @(currentController == "Dashboard" && currentAction == "ComingSoon" && currentFeature == "Khuyến mãi" ? "active" : "")">
+                <a asp-controller="Promotions" asp-action="Index"
+                   class="sidebar-link @(currentController == "Promotions" ? "active" : "")">
                     <i class="bi bi-ticket-perforated"></i>
                     <span>Khuyến mãi</span>
-                    <span class="sidebar-badge">Sắp có</span>
                 </a>
 
-                <a asp-controller="Dashboard" asp-action="ComingSoon" asp-route-feature="Đánh giá"
-                   class="sidebar-link @(currentController == "Dashboard" && currentAction == "ComingSoon" && currentFeature == "Đánh giá" ? "active" : "")">
+                <a asp-controller="Reviews" asp-action="Index"
+                   class="sidebar-link @(currentController == "Reviews" ? "active" : "")">
                     <i class="bi bi-star"></i>
                     <span>Đánh giá</span>
-                    <span class="sidebar-badge">Sắp có</span>
                 </a>
 
-                <div class="menu-heading">KHO VẬN – QUẢN TRỊ</div>
+                <div class="menu-heading">THỐNG KÊ &amp; BÁO CÁO</div>
 
-                <a asp-controller="Dashboard" asp-action="ComingSoon" asp-route-feature="Quản lý kho"
-                   class="sidebar-link @(currentController == "Dashboard" && currentAction == "ComingSoon" && currentFeature == "Quản lý kho" ? "active" : "")">
-                    <i class="bi bi-house-door"></i>
-                    <span>Quản lý kho</span>
-                    <span class="sidebar-badge">Sắp có</span>
-                </a>
-
-                <a asp-controller="Dashboard" asp-action="ComingSoon" asp-route-feature="Giám sát tồn kho"
-                   class="sidebar-link @(currentController == "Dashboard" && currentAction == "ComingSoon" && currentFeature == "Giám sát tồn kho" ? "active" : "")">
-                    <i class="bi bi-clipboard-data"></i>
-                    <span>Giám sát tồn kho</span>
-                    <span class="sidebar-badge">Sắp có</span>
-                </a>
-
-                <div class="menu-heading">HỆ THỐNG</div>
-
-                <a asp-controller="Dashboard" asp-action="ComingSoon" asp-route-feature="Báo cáo & thống kê"
-                   class="sidebar-link @(currentController == "Dashboard" && currentAction == "ComingSoon" && currentFeature == "Báo cáo & thống kê" ? "active" : "")">
+                <a asp-controller="Reports" asp-action="Index"
+                   class="sidebar-link @(currentController == "Reports" && currentAction != "Inventory" ? "active" : "")">
                     <i class="bi bi-bar-chart-line"></i>
                     <span>Báo cáo &amp; thống kê</span>
-                    <span class="sidebar-badge">Sắp có</span>
+                </a>
+
+                <a asp-controller="Reports" asp-action="Inventory"
+                   class="sidebar-link @(currentController == "Reports" && currentAction == "Inventory" ? "active" : "")">
+                    <i class="bi bi-clipboard-data"></i>
+                    <span>Thống kê &amp; báo cáo kho</span>
                 </a>
 
             </div>

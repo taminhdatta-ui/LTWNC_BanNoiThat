@@ -69,9 +69,18 @@ public static class ImageUploadHelper
             return false;
         }
 
-        if (normalizedPath.Contains("..") || normalizedPath.Contains('\\'))
+        if (normalizedPath.Contains("..") ||
+            normalizedPath.Contains('\\') ||
+            normalizedPath.StartsWith("//") ||
+            normalizedPath.Any(char.IsWhiteSpace))
         {
-            errorMessage = "Đường dẫn ảnh không hợp lệ.";
+            errorMessage = "Đường dẫn ảnh không hợp lệ (không chứa khoảng trắng, '..' hoặc '\\').";
+            return false;
+        }
+
+        if (normalizedPath.Any(c => c < 32 || c > 126))
+        {
+            errorMessage = "Đường dẫn ảnh chỉ được chứa ký tự ASCII hợp lệ.";
             return false;
         }
 

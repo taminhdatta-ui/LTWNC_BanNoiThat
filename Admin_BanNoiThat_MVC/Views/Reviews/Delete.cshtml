@@ -1,0 +1,53 @@
+@model Admin_BanNoiThat_MVC.Models.Entities.DanhGium
+
+@{
+    ViewData["Title"] = "Xóa đánh giá";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var customer = Model.MaKhachHangNavigation?.MaNguoiDungNavigation;
+}
+
+<div class="container-fluid py-3">
+    <h2 class="fw-bold text-danger">Xóa đánh giá</h2>
+    <p class="text-muted">Xác nhận xóa đánh giá #@Model.MaDanhGia khỏi hệ thống.</p>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="card shadow-sm border-0 p-4">
+        <div class="alert alert-warning">
+            Bạn có chắc chắn muốn xóa vĩnh viễn đánh giá này không? Nếu chỉ muốn tạm ẩn khỏi giao diện khách hàng, bạn có thể sử dụng chức năng <strong>Ẩn đánh giá</strong>.
+        </div>
+
+        <dl class="row mb-0">
+            <dt class="col-md-3">Khách hàng</dt>
+            <dd class="col-md-9">@(customer?.HoTen ?? "Khách hàng") (@(customer?.Email ?? "—"))</dd>
+
+            <dt class="col-md-3">Sản phẩm</dt>
+            <dd class="col-md-9">@Model.MaSanPhamNavigation?.TenSanPham (@Model.MaSanPhamNavigation?.MaSku)</dd>
+
+            <dt class="col-md-3">Số sao</dt>
+            <dd class="col-md-9">@Model.SoSao / 5 sao</dd>
+
+            <dt class="col-md-3">Nội dung</dt>
+            <dd class="col-md-9">@(Model.BinhLuan ?? "Không có bình luận")</dd>
+
+            <dt class="col-md-3">Thời gian</dt>
+            <dd class="col-md-9">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</dd>
+        </dl>
+
+        <hr />
+
+        <div class="d-flex justify-content-end gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            <form asp-action="Delete" asp-route-id="@Model.MaDanhGia" method="post">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-danger"
+                        onclick="return confirm('Xác nhận xóa vĩnh viễn đánh giá này?');">
+                    Xác nhận xóa
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

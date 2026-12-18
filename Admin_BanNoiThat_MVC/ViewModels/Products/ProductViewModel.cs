@@ -77,4 +77,5 @@ public class ProductViewModel
 
     public List<SelectListItem> DanhSachDanhMuc { get; set; } = new();
     public List<SelectListItem> DanhSachNhaCungCap { get; set; } = new();
+    public ProductImagesViewModel ImageManager { get; set; } = new();
 }

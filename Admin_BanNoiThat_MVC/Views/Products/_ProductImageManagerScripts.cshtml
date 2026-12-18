@@ -1,0 +1,233 @@
+<script>
+    (function () {
+        const modeFileRadio = document.getElementById("imageModeFile");
+        const modeUrlRadio = document.getElementById("imageModeUrl");
+        const fileGroup = document.getElementById("uploadFileGroup");
+        const urlGroup = document.getElementById("imageUrlGroup");
+        const fileInput = document.getElementById("productUploadFileInput");
+        const urlInput = document.getElementById("productImageUrlInput");
+        const clientFileErr = document.getElementById("clientUploadFileError");
+        const clientUrlErr = document.getElementById("clientImageUrlError");
+        const previewImg = document.getElementById("newImagePreviewImg");
+        const previewPlaceholder = document.getElementById("newImagePreviewPlaceholder");
+        const previewMeta = document.getElementById("newImagePreviewMeta");
+        const previewWarning = document.getElementById("newImagePreviewWarning");
+        const resetBtn = document.getElementById("resetAddImagePreviewBtn");
+        const submitBtn = document.getElementById("submitAddImageBtn");
+        const addForm = document.getElementById("addProductImageForm");
+
+        if (!addForm) return;
+
+        const maxBytes = 5 * 1024 * 1024;
+        const allowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+        const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
+        let activeObjectUrl = null;
+        let urlDebounceTimer = null;
+
+        function revokeActiveObjectUrl() {
+            if (activeObjectUrl) {
+                URL.revokeObjectURL(activeObjectUrl);
+                activeObjectUrl = null;
+            }
+        }
+
+        function clearWarnings() {
+            clientFileErr?.classList.add("d-none");
+            if (clientFileErr) clientFileErr.textContent = "";
+            clientUrlErr?.classList.add("d-none");
+            if (clientUrlErr) clientUrlErr.textContent = "";
+            previewWarning?.classList.add("d-none");
+            if (previewWarning) previewWarning.textContent = "";
+            if (submitBtn) submitBtn.disabled = false;
+        }
+
+        function showEmptyPreview() {
+            revokeActiveObjectUrl();
+            if (previewImg) {
+                previewImg.classList.add("d-none");
+                previewImg.removeAttribute("src");
+                previewImg.removeAttribute("data-lightbox-src");
+            }
+            previewPlaceholder?.classList.remove("d-none");
+            previewMeta?.classList.add("d-none");
+            if (previewMeta) previewMeta.textContent = "";
+        }
+
+        function showPreviewImage(src, metaText, lightboxSrc) {
+            if (!previewImg) return;
+            previewPlaceholder?.classList.add("d-none");
+            previewWarning?.classList.add("d-none");
+            previewImg.classList.remove("d-none");
+
+            previewImg.onload = function () {
+                const dimText = previewImg.naturalWidth && previewImg.naturalHeight
+                    ? ` (${previewImg.naturalWidth}×${previewImg.naturalHeight}px)`
+                    : "";
+                if (previewMeta) {
+                    previewMeta.textContent = `${metaText}${dimText}`;
+                    previewMeta.classList.remove("d-none");
+                }
+            };
+
+            previewImg.onerror = function () {
+                previewImg.classList.add("d-none");
+                previewImg.removeAttribute("data-lightbox-src");
+                previewMeta?.classList.add("d-none");
+                previewPlaceholder?.classList.remove("d-none");
+                if (previewWarning) {
+                    previewWarning.textContent = "Không tải được ảnh từ đường dẫn này. Vui lòng kiểm tra lại URL.";
+                    previewWarning.classList.remove("d-none");
+                }
+            };
+
+            previewImg.src = src;
+            previewImg.setAttribute("data-lightbox-src", lightboxSrc || src);
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function validateSelectedFile(file) {
+            if (!file) return null;
+            const fileName = (file.name || "").toLowerCase();
+            const dotIdx = fileName.lastIndexOf(".");
+            const ext = dotIdx >= 0 ? fileName.slice(dotIdx) : "";
+
+            if (!allowedExtensions.includes(ext)) {
+                return "Chỉ cho phép tải lên ảnh định dạng .jpg, .jpeg, .png hoặc .webp.";
+            }
+            if (file.type && !allowedMimeTypes.includes(file.type.toLowerCase())) {
+                return "Loại file không phải hình ảnh hợp lệ.";
+            }
+            if (file.size <= 0) {
+                return "File ảnh rỗng, vui lòng chọn file khác.";
+            }
+            if (file.size > maxBytes) {
+                return "Dung lượng ảnh vượt quá giới hạn 5 MB.";
+            }
+            return null;
+        }
+
+        function validateUrlValue(raw) {
+            const value = (raw || "").trim();
+            if (!value) return null;
+            if (value.length > 500) return "Đường dẫn ảnh tối đa 500 ký tự.";
+            if (value.includes("..") || value.includes("\\") || value.startsWith("//") || /\s/.test(value)) {
+                return "Đường dẫn ảnh không hợp lệ.";
+            }
+            if (value.startsWith("/")) return null;
+            try {
+                const parsed = new URL(value);
+                if (parsed.protocol === "http:" || parsed.protocol === "https:") return null;
+            } catch { }
+            return "Đường dẫn ảnh phải bắt đầu bằng '/', 'http://' hoặc 'https://'.";
+        }
+
+        function setMode(mode) {
+            clearWarnings();
+            showEmptyPreview();
+
+            if (mode === "url") {
+                fileGroup?.classList.add("d-none");
+                urlGroup?.classList.remove("d-none");
+                if (fileInput) fileInput.value = "";
+                if (urlInput && urlInput.value.trim()) {
+                    handleUrlPreview(urlInput.value);
+                }
+            } else {
+                urlGroup?.classList.add("d-none");
+                fileGroup?.classList.remove("d-none");
+                if (urlInput) urlInput.value = "";
+            }
+        }
+
+        function handleFilePreview() {
+            clearWarnings();
+            revokeActiveObjectUrl();
+            const file = fileInput?.files?.[0];
+            if (!file) {
+                showEmptyPreview();
+                return;
+            }
+
+            const errorMsg = validateSelectedFile(file);
+            if (errorMsg) {
+                showEmptyPreview();
+                if (clientFileErr) {
+                    clientFileErr.textContent = errorMsg;
+                    clientFileErr.classList.remove("d-none");
+                }
+                if (previewWarning) {
+                    previewWarning.textContent = errorMsg;
+                    previewWarning.classList.remove("d-none");
+                }
+                if (submitBtn) submitBtn.disabled = true;
+                return;
+            }
+
+            activeObjectUrl = URL.createObjectURL(file);
+            showPreviewImage(activeObjectUrl, `${file.name} • ${formatFileSize(file.size)}`, activeObjectUrl);
+        }
+
+        function handleUrlPreview(raw) {
+            clearWarnings();
+            const value = (raw || "").trim();
+            if (!value) {
+                showEmptyPreview();
+                return;
+            }
+
+            const errorMsg = validateUrlValue(value);
+            if (errorMsg) {
+                showEmptyPreview();
+                if (clientUrlErr) {
+                    clientUrlErr.textContent = errorMsg;
+                    clientUrlErr.classList.remove("d-none");
+                }
+                if (previewWarning) {
+                    previewWarning.textContent = errorMsg;
+                    previewWarning.classList.remove("d-none");
+                }
+                return;
+            }
+
+            showPreviewImage(value, "Xem trước từ URL", value);
+        }
+
+        modeFileRadio?.addEventListener("change", function () {
+            if (this.checked) setMode("file");
+        });
+
+        modeUrlRadio?.addEventListener("change", function () {
+            if (this.checked) setMode("url");
+        });
+
+        fileInput?.addEventListener("change", handleFilePreview);
+
+        urlInput?.addEventListener("input", function () {
+            clearTimeout(urlDebounceTimer);
+            const val = this.value;
+            urlDebounceTimer = setTimeout(() => handleUrlPreview(val), 250);
+        });
+
+        resetBtn?.addEventListener("click", function () {
+            if (fileInput) fileInput.value = "";
+            if (urlInput) urlInput.value = "";
+            clearWarnings();
+            showEmptyPreview();
+        });
+
+        if (modeUrlRadio?.checked && urlInput?.value.trim()) {
+            handleUrlPreview(urlInput.value);
+        }
+    })();
+</script>
+@if (ViewBag.ScrollToImages == true)
+{
+    <script>
+        document.getElementById("product-images-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    </script>
+}

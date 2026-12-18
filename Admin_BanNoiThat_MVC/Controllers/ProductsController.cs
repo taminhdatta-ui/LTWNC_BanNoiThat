@@ -77,7 +77,7 @@ public class ProductsController : Controller
     {
         if (id == null) return NotFound();
 
-        var model = await BuildImagesViewModelAsync(id.Value);
+        var model = await BuildImagesViewModelAsync(id.Value, returnTo: "Images");
         if (model == null) return NotFound();
 
         return View(model);
@@ -94,20 +94,22 @@ public class ProductsController : Controller
 
         if (product == null) return NotFound();
 
-        bool hasFile = model.UploadFile != null && model.UploadFile.Length > 0;
+        string returnTo = NormalizeReturnTo(model.ReturnTo);
+        bool hasFile = model.UploadFile != null;
         bool hasUrl = !string.IsNullOrWhiteSpace(model.DuongDanAnh);
 
         if (!hasFile && !hasUrl)
         {
-            ModelState.AddModelError(string.Empty, "Vui lòng chọn file ảnh tải lên hoặc nhập đường dẫn URL.");
+            ModelState.AddModelError("ImageForm", "Vui lòng chọn file ảnh tải lên hoặc nhập đường dẫn URL.");
         }
         else if (hasFile && hasUrl)
         {
-            ModelState.AddModelError(string.Empty, "Chỉ chọn tải file từ máy tính hoặc nhập URL, không nhập đồng thời cả hai.");
+            ModelState.AddModelError("ImageForm", "Chỉ chọn tải file từ máy tính hoặc nhập URL, không nhập đồng thời cả hai.");
         }
 
         string? resolvedPath = null;
         bool uploadedToDisk = false;
+        string webRootPath = GetWebRootPath();
 
         if (ModelState.IsValid && hasFile)
         {
@@ -123,20 +125,13 @@ public class ProductsController : Controller
         }
 
         if (!ModelState.IsValid)
-        {
-            var invalidModel = await BuildImagesViewModelAsync(model.MaSanPham);
-            if (invalidModel == null) return NotFound();
-            invalidModel.DuongDanAnh = model.DuongDanAnh;
-            invalidModel.LaAnhChinh = model.LaAnhChinh;
-            invalidModel.ThuTuHienThi = model.ThuTuHienThi;
-            return View(nameof(Images), invalidModel);
-        }
+            return await RenderInvalidAddImageViewAsync(product, model, returnTo);
 
         if (hasFile)
         {
             resolvedPath = await ImageUploadHelper.SaveProductImageAsync(
                 model.UploadFile!,
-                _environment.WebRootPath,
+                webRootPath,
                 product.MaSku);
             uploadedToDisk = true;
         }
@@ -178,22 +173,20 @@ public class ProductsController : Controller
         {
             await transaction.RollbackAsync();
             if (uploadedToDisk)
-                ImageUploadHelper.DeleteLocalProductImageIfExists(resolvedPath, _environment.WebRootPath);
+                ImageUploadHelper.DeleteLocalProductImageIfExists(resolvedPath, webRootPath);
 
-            ModelState.AddModelError(string.Empty, DbExceptionHelper.GetFriendlyMessage(ex));
-            var errorModel = await BuildImagesViewModelAsync(model.MaSanPham);
-            if (errorModel == null) return NotFound();
-            return View(nameof(Images), errorModel);
+            ModelState.AddModelError("ImageForm", DbExceptionHelper.GetFriendlyMessage(ex));
+            return await RenderInvalidAddImageViewAsync(product, model, returnTo);
         }
 
         TempData["Success"] = "Thêm hình ảnh sản phẩm thành công.";
-        return RedirectToAction(nameof(Images), new { id = model.MaSanPham });
+        return RedirectAfterImageAction(model.MaSanPham, returnTo);
     }
 
     // POST: /Products/SetMainImage
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetMainImage(int id, int imageId)
+    public async Task<IActionResult> SetMainImage(int id, int imageId, string? returnTo = null)
     {
         var targetImage = await _context.HinhAnhSanPhams
             .FirstOrDefaultAsync(x => x.MaHinhAnh == imageId && x.MaSanPham == id);
@@ -201,13 +194,13 @@ public class ProductsController : Controller
         if (targetImage == null)
         {
             TempData["Error"] = "Không tìm thấy hình ảnh cần đặt làm ảnh chính.";
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         if (targetImage.LaAnhChinh)
         {
             TempData["Success"] = "Hình ảnh này đã là ảnh chính.";
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -230,22 +223,22 @@ public class ProductsController : Controller
         {
             await transaction.RollbackAsync();
             TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(ex);
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         TempData["Success"] = "Đã cập nhật ảnh chính cho sản phẩm.";
-        return RedirectToAction(nameof(Images), new { id });
+        return RedirectAfterImageAction(id, returnTo);
     }
 
     // POST: /Products/UpdateImageOrder
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateImageOrder(int id, int imageId, int thuTuHienThi)
+    public async Task<IActionResult> UpdateImageOrder(int id, int imageId, int thuTuHienThi, string? returnTo = null)
     {
         if (thuTuHienThi < 0)
         {
             TempData["Error"] = "Thứ tự hiển thị phải lớn hơn hoặc bằng 0.";
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         var image = await _context.HinhAnhSanPhams
@@ -254,7 +247,7 @@ public class ProductsController : Controller
         if (image == null)
         {
             TempData["Error"] = "Không tìm thấy hình ảnh.";
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         image.ThuTuHienThi = thuTuHienThi;
@@ -265,17 +258,66 @@ public class ProductsController : Controller
         catch (DbUpdateException ex)
         {
             TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(ex);
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         TempData["Success"] = "Đã cập nhật thứ tự hiển thị hình ảnh.";
-        return RedirectToAction(nameof(Images), new { id });
+        return RedirectAfterImageAction(id, returnTo);
+    }
+
+    // POST: /Products/MoveImageOrder
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MoveImageOrder(int id, int imageId, string direction, string? returnTo = null)
+    {
+        if (direction is not ("up" or "down"))
+        {
+            TempData["Error"] = "Hướng sắp xếp không hợp lệ.";
+            return RedirectAfterImageAction(id, returnTo);
+        }
+
+        var images = await _context.HinhAnhSanPhams
+            .Where(x => x.MaSanPham == id)
+            .OrderBy(x => x.ThuTuHienThi)
+            .ThenByDescending(x => x.LaAnhChinh)
+            .ThenBy(x => x.MaHinhAnh)
+            .ToListAsync();
+
+        int currentIndex = images.FindIndex(x => x.MaHinhAnh == imageId);
+        if (currentIndex < 0)
+        {
+            TempData["Error"] = "Không tìm thấy hình ảnh cần sắp xếp.";
+            return RedirectAfterImageAction(id, returnTo);
+        }
+
+        int targetIndex = direction == "up" ? currentIndex - 1 : currentIndex + 1;
+        if (targetIndex < 0 || targetIndex >= images.Count)
+            return RedirectAfterImageAction(id, returnTo);
+
+        for (int i = 0; i < images.Count; i++)
+            images[i].ThuTuHienThi = i;
+
+        (images[currentIndex].ThuTuHienThi, images[targetIndex].ThuTuHienThi) =
+            (images[targetIndex].ThuTuHienThi, images[currentIndex].ThuTuHienThi);
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(ex);
+            return RedirectAfterImageAction(id, returnTo);
+        }
+
+        TempData["Success"] = "Đã sắp xếp lại thứ tự hiển thị hình ảnh.";
+        return RedirectAfterImageAction(id, returnTo);
     }
 
     // POST: /Products/DeleteImage
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteImage(int id, int imageId)
+    public async Task<IActionResult> DeleteImage(int id, int imageId, string? returnTo = null)
     {
         var image = await _context.HinhAnhSanPhams
             .FirstOrDefaultAsync(x => x.MaHinhAnh == imageId && x.MaSanPham == id);
@@ -283,7 +325,7 @@ public class ProductsController : Controller
         if (image == null)
         {
             TempData["Error"] = "Không tìm thấy hình ảnh cần xóa.";
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
         string deletedPath = image.DuongDanAnh;
@@ -316,17 +358,18 @@ public class ProductsController : Controller
         {
             await transaction.RollbackAsync();
             TempData["Error"] = DbExceptionHelper.GetFriendlyMessage(ex);
-            return RedirectToAction(nameof(Images), new { id });
+            return RedirectAfterImageAction(id, returnTo);
         }
 
-        bool stillReferenced = await _context.HinhAnhSanPhams
-            .AnyAsync(x => x.DuongDanAnh == deletedPath);
+        bool stillReferenced =
+            await _context.HinhAnhSanPhams.AnyAsync(x => x.DuongDanAnh == deletedPath) ||
+            await _context.DanhMucs.AnyAsync(x => x.DuongDanAnh == deletedPath);
 
         if (!stillReferenced)
-            ImageUploadHelper.DeleteLocalProductImageIfExists(deletedPath, _environment.WebRootPath);
+            ImageUploadHelper.DeleteLocalProductImageIfExists(deletedPath, GetWebRootPath());
 
         TempData["Success"] = "Đã xóa hình ảnh sản phẩm.";
-        return RedirectToAction(nameof(Images), new { id });
+        return RedirectAfterImageAction(id, returnTo);
     }
 
     // GET: /Products/Create
@@ -401,29 +444,7 @@ public class ProductsController : Controller
         var product = await _context.SanPhams.FindAsync(id);
         if (product == null) return NotFound();
 
-        var model = new ProductViewModel
-        {
-            MaSanPham = product.MaSanPham,
-            TenSanPham = product.TenSanPham,
-            MaSku = product.MaSku,
-            DuongDan = product.DuongDan,
-            MaDanhMuc = product.MaDanhMuc,
-            MaNhaCungCap = product.MaNhaCungCap,
-            ChatLieu = product.ChatLieu,
-            MauSac = product.MauSac,
-            ChieuDaiCm = product.ChieuDaiCm,
-            ChieuRongCm = product.ChieuRongCm,
-            ChieuCaoCm = product.ChieuCaoCm,
-            CanNangKg = product.CanNangKg,
-            BaoHanhThang = product.BaoHanhThang,
-            GiaNhap = product.GiaNhap,
-            GiaBan = product.GiaBan,
-            PhanTramGiam = product.PhanTramGiam,
-            TrangThai = product.TrangThai,
-            MoTa = product.MoTa
-        };
-
-        await LoadSelectLists(model);
+        var model = await BuildProductEditViewModelAsync(product);
         return View(model);
     }
 
@@ -442,6 +463,7 @@ public class ProductsController : Controller
         if (!ModelState.IsValid)
         {
             await LoadSelectLists(model);
+            model.ImageManager = await BuildImagesViewModelAsync(id, returnTo: "Edit") ?? new ProductImagesViewModel();
             return View(model);
         }
 
@@ -472,6 +494,7 @@ public class ProductsController : Controller
         {
             ModelState.AddModelError(string.Empty, DbExceptionHelper.GetFriendlyMessage(ex));
             await LoadSelectLists(model);
+            model.ImageManager = await BuildImagesViewModelAsync(id, returnTo: "Edit") ?? new ProductImagesViewModel();
             return View(model);
         }
 
@@ -531,7 +554,7 @@ public class ProductsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<ProductImagesViewModel?> BuildImagesViewModelAsync(int productId)
+    private async Task<ProductImagesViewModel?> BuildImagesViewModelAsync(int productId, string returnTo = "Edit")
     {
         var product = await _context.SanPhams
             .AsNoTracking()
@@ -542,8 +565,8 @@ public class ProductsController : Controller
             return null;
 
         var images = product.HinhAnhSanPhams
-            .OrderByDescending(x => x.LaAnhChinh)
-            .ThenBy(x => x.ThuTuHienThi)
+            .OrderBy(x => x.ThuTuHienThi)
+            .ThenByDescending(x => x.LaAnhChinh)
             .ThenBy(x => x.MaHinhAnh)
             .Select(x => new ProductImageItemViewModel
             {
@@ -563,9 +586,79 @@ public class ProductsController : Controller
             MaSku = product.MaSku,
             ThuTuHienThi = nextOrder,
             LaAnhChinh = images.Count == 0,
+            ReturnTo = NormalizeReturnTo(returnTo),
             Images = images
         };
     }
+
+    private async Task<ProductViewModel> BuildProductEditViewModelAsync(
+        SanPham product,
+        ProductImagesViewModel? overrideImageManager = null)
+    {
+        var model = new ProductViewModel
+        {
+            MaSanPham = product.MaSanPham,
+            TenSanPham = product.TenSanPham,
+            MaSku = product.MaSku,
+            DuongDan = product.DuongDan,
+            MaDanhMuc = product.MaDanhMuc,
+            MaNhaCungCap = product.MaNhaCungCap,
+            ChatLieu = product.ChatLieu,
+            MauSac = product.MauSac,
+            ChieuDaiCm = product.ChieuDaiCm,
+            ChieuRongCm = product.ChieuRongCm,
+            ChieuCaoCm = product.ChieuCaoCm,
+            CanNangKg = product.CanNangKg,
+            BaoHanhThang = product.BaoHanhThang,
+            GiaNhap = product.GiaNhap,
+            GiaBan = product.GiaBan,
+            PhanTramGiam = product.PhanTramGiam,
+            TrangThai = product.TrangThai,
+            MoTa = product.MoTa
+        };
+
+        await LoadSelectLists(model);
+        model.ImageManager = overrideImageManager
+            ?? await BuildImagesViewModelAsync(product.MaSanPham, returnTo: "Edit")
+            ?? new ProductImagesViewModel { MaSanPham = product.MaSanPham, ReturnTo = "Edit" };
+
+        return model;
+    }
+
+    private async Task<IActionResult> RenderInvalidAddImageViewAsync(
+        SanPham product,
+        ProductImagesViewModel submittedModel,
+        string returnTo)
+    {
+        var invalidImageModel = await BuildImagesViewModelAsync(product.MaSanPham, returnTo);
+        if (invalidImageModel == null) return NotFound();
+
+        invalidImageModel.DuongDanAnh = submittedModel.DuongDanAnh;
+        invalidImageModel.LaAnhChinh = submittedModel.LaAnhChinh;
+        invalidImageModel.ThuTuHienThi = submittedModel.ThuTuHienThi;
+        invalidImageModel.ReturnTo = returnTo;
+
+        if (string.Equals(returnTo, "Images", StringComparison.OrdinalIgnoreCase))
+            return View(nameof(Images), invalidImageModel);
+
+        ViewBag.ScrollToImages = true;
+        var editModel = await BuildProductEditViewModelAsync(product, invalidImageModel);
+        return View(nameof(Edit), editModel);
+    }
+
+    private IActionResult RedirectAfterImageAction(int productId, string? returnTo)
+    {
+        if (string.Equals(returnTo, "Images", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Images), new { id = productId });
+
+        return RedirectToAction(nameof(Edit), "Products", new { id = productId }, "product-images-section");
+    }
+
+    private static string NormalizeReturnTo(string? returnTo) =>
+        string.Equals(returnTo, "Images", StringComparison.OrdinalIgnoreCase) ? "Images" : "Edit";
+
+    private string GetWebRootPath() =>
+        _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
 
     private async Task ValidateProductModelAsync(ProductViewModel model, int? currentProductId)
     {
