@@ -62,6 +62,10 @@
             {
                 <a class="fn-role-pill" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-box-seam me-1"></i>Kho hàng</a>
             }
+            else if (User.IsInRole("NhanVienGiaoHang"))
+            {
+                <a class="fn-role-pill" asp-controller="DeliveryPortal" asp-action="Dashboard"><i class="bi bi-truck me-1"></i>Giao hàng</a>
+            }
 
             @* Trang Yêu thích nằm trong Account/Profile (chỉ dành cho Khách hàng) nên ẩn với tài khoản nhân viên/quản trị *@
             @if (!isAuthenticated || User.IsInRole("KhachHang"))
@@ -99,6 +103,10 @@
                         else if (User.IsInRole("NhanVienKho"))
                         {
                             <li><a class="dropdown-item" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-box-seam me-2"></i>Cổng nhân viên kho</a></li>
+                        }
+                        else if (User.IsInRole("NhanVienGiaoHang"))
+                        {
+                            <li><a class="dropdown-item" asp-controller="DeliveryPortal" asp-action="Dashboard"><i class="bi bi-truck me-2"></i>Cổng giao hàng</a></li>
                         }
                         <li><hr class="dropdown-divider" /></li>
                         <li>

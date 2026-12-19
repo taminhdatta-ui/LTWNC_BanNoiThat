@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = "_DeliveryLayout";
     var orderCode = ViewData["OrderCode"]?.ToString() ?? "";
 }
@@ -29,11 +29,12 @@
 
         <div class="col-lg-5">
             <div class="dlv-card mb-3">
-                <h2 class="h6 fw-bold mb-3">Cập nhật trạng thái nhanh</h2>
+                <h2 class="h6 fw-bold mb-2">Cập nhật trạng thái nhanh</h2>
+                <div class="small text-muted mb-3" id="statusHint"></div>
                 <div class="d-flex flex-wrap gap-2 mb-3">
-                    <button class="btn btn-outline-dark btn-sm" onclick="changeStatus('PickedUp')">Đã nhận hàng</button>
-                    <button class="btn dlv-btn-accent btn-sm" onclick="changeStatus('Delivering')">Bắt đầu giao</button>
-                    <a class="btn btn-outline-danger btn-sm" href="/giao-hang/su-co?order=@Uri.EscapeDataString(orderCode)">Báo sự cố</a>
+                    <button type="button" id="btnPickedUp" class="btn btn-outline-dark btn-sm" onclick="changeStatus('PickedUp')">Đã nhận hàng</button>
+                    <button type="button" id="btnDelivering" class="btn dlv-btn-accent btn-sm" onclick="changeStatus('Delivering')">Bắt đầu giao</button>
+                    <a id="btnReportIncident" class="btn btn-outline-danger btn-sm" href="/giao-hang/su-co?order=@Uri.EscapeDataString(orderCode)">Báo sự cố</a>
                 </div>
                 <input type="text" id="statusNote" class="form-control form-control-sm" placeholder="Ghi chú trạng thái (tùy chọn)" />
             </div>
@@ -133,10 +134,28 @@
                         `<img src="${escapeHtml(o.proofImageUrl)}" class="img-fluid rounded-3 border" alt="Ảnh minh chứng" />`;
                 }
 
-                if (o.status === "Delivered") {
-                    const btn = document.getElementById("btnConfirmDelivery");
-                    btn.disabled = true;
-                    btn.textContent = "Đơn đã hoàn tất giao hàng";
+                const btnPickedUp = document.getElementById("btnPickedUp");
+                const btnDelivering = document.getElementById("btnDelivering");
+                const btnConfirm = document.getElementById("btnConfirmDelivery");
+                const btnReport = document.getElementById("btnReportIncident");
+                const statusHint = document.getElementById("statusHint");
+
+                btnPickedUp.disabled = !(o.status === "Assigned" || o.status === "Rescheduled");
+                btnDelivering.disabled = !(o.status === "Assigned" || o.status === "PickedUp" || o.status === "Rescheduled" || o.status === "Failed");
+
+                if (o.status === "Assigned") {
+                    statusHint.textContent = "Đơn đang chờ lấy: bấm \"Đã nhận hàng\" hoặc bấm thẳng \"Bắt đầu giao\".";
+                } else if (o.status === "PickedUp") {
+                    statusHint.textContent = "Đã nhận hàng tại kho — bấm \"Bắt đầu giao\" khi xuất phát.";
+                } else if (o.status === "Delivering") {
+                    statusHint.textContent = "Đơn đang giao — hoàn tất ký nhận điện tử bên dưới khi giao cho khách.";
+                } else if (o.status === "Delivered") {
+                    statusHint.textContent = "Đơn hàng đã giao thành công.";
+                    btnConfirm.disabled = true;
+                    btnConfirm.textContent = "Đơn đã hoàn tất giao hàng";
+                    btnReport.classList.add("disabled");
+                } else {
+                    statusHint.textContent = `Trạng thái hiện tại: ${o.statusLabel}. Có thể bấm "Bắt đầu giao" để giao lại.`;
                 }
             } catch (err) {
                 toast(err.message, true);

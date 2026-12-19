@@ -10,10 +10,12 @@ namespace Website_BánNộiThất.Services;
 public class KhoOrderWorkflowService
 {
     private readonly FurniturioDbContext _db;
+    private readonly IDeliveryPortalService _deliveryPortal;
 
-    public KhoOrderWorkflowService(FurniturioDbContext db)
+    public KhoOrderWorkflowService(FurniturioDbContext db, IDeliveryPortalService deliveryPortal)
     {
         _db = db;
+        _deliveryPortal = deliveryPortal;
     }
 
     public async Task UpdateOrderStatusViaProcedureAsync(int maDonHang, byte trangThaiMoi, int nguoiThayDoi, string? ghiChu)
@@ -196,6 +198,7 @@ public class KhoOrderWorkflowService
 
             await UpdateOrderStatusViaProcedureAsync(maDonHang, 3, maNhanVienKho, "Đã xuất kho, sẵn sàng bàn giao vận chuyển");
             await tx.CommitAsync();
+            await _deliveryPortal.SyncExportedOrderAsync(maDonHang);
             return (true, $"Đã đóng gói và xuất kho đơn #{order.SoDonHang} thành công.");
         }
         catch (Exception ex)

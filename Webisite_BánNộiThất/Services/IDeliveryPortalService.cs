@@ -1,4 +1,4 @@
-﻿using Website_BánNộiThất.Models.ViewModels;
+using Website_BánNộiThất.Models.ViewModels;
 
 namespace Website_BánNộiThất.Services;
 
@@ -17,4 +17,5 @@ public interface IDeliveryPortalService
     DeliveryIncomeSummaryDto GetIncomeSummary(string shipperId, string month);
     List<DeliveryIncidentDto> GetIncidents(string shipperId);
     DeliveryOperationResult<DeliveryIncidentDto> ReportIncident(string shipperId, CreateIncidentRequest request);
+    Task SyncExportedOrderAsync(int maDonHang);
 }

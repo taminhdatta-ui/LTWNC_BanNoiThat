@@ -228,6 +228,25 @@ builder.Services.AddSwaggerGen(options =>
     if (File.Exists(xmlPath))
         options.IncludeXmlComments(xmlPath);
 
+    static string FormatSchemaId(Type type)
+    {
+        if (type.IsGenericType)
+        {
+            var baseName = type.Name.Split('`')[0];
+            var args = string.Join("_", type.GetGenericArguments().Select(FormatSchemaId));
+            return $"{baseName}Of{args}";
+        }
+
+        var prefix = type.Namespace switch
+        {
+            "Website_BánNộiThất.Models.Api.Kho" => "Kho",
+            "Website_BánNộiThất.Models.Api.Admin" => "Admin",
+            _ => ""
+        };
+        return $"{prefix}{type.Name.Replace("+", "_")}";
+    }
+    options.CustomSchemaIds(FormatSchemaId);
+
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",

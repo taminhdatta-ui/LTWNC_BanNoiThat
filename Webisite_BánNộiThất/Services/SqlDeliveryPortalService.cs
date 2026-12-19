@@ -1,7 +1,9 @@
-﻿using System.Globalization;
+using System.Data;
+using System.Globalization;
 using Website_BánNộiThất.Data;
 using Website_BánNộiThất.Models.Entities;
 using Website_BánNộiThất.Models.ViewModels;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Website_BánNộiThất.Services;
@@ -12,10 +14,11 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
     private const int MaxSignatureLength = 400_000;
 
     private readonly DeliveryDbContext _db;
+    private readonly FurniturioDbContext _mainDb;
 
     private static readonly Dictionary<string, HashSet<string>> AllowedTransitions = new()
     {
-        [DeliveryStatuses.Assigned] = new() { DeliveryStatuses.PickedUp, DeliveryStatuses.Failed, DeliveryStatuses.Rescheduled },
+        [DeliveryStatuses.Assigned] = new() { DeliveryStatuses.PickedUp, DeliveryStatuses.Delivering, DeliveryStatuses.Failed, DeliveryStatuses.Rescheduled },
         [DeliveryStatuses.PickedUp] = new() { DeliveryStatuses.Delivering, DeliveryStatuses.Failed, DeliveryStatuses.Rescheduled },
         [DeliveryStatuses.Delivering] = new() { DeliveryStatuses.Delivered, DeliveryStatuses.Failed, DeliveryStatuses.Rescheduled },
         [DeliveryStatuses.Rescheduled] = new() { DeliveryStatuses.PickedUp, DeliveryStatuses.Delivering, DeliveryStatuses.Failed },
@@ -23,9 +26,10 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
         [DeliveryStatuses.Delivered] = new()
     };
 
-    public SqlDeliveryPortalService(DeliveryDbContext db)
+    public SqlDeliveryPortalService(DeliveryDbContext db, FurniturioDbContext mainDb)
     {
         _db = db;
+        _mainDb = mainDb;
     }
 
     private Dictionary<string, string> LoadRemittanceMap(string shipperId)
@@ -38,6 +42,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
 
     public DeliveryDashboardDto GetDashboard(string shipperId, string shipperName)
     {
+        SyncPendingOrdersFromMainDb(shipperId);
         var orders = _db.DonHangs
             .AsNoTracking()
             .Include(o => o.ChiTiets)
@@ -78,6 +83,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
 
     public List<DeliveryOrderDto> GetOrders(string shipperId, string? status, string? search, bool codOnly)
     {
+        SyncPendingOrdersFromMainDb(shipperId);
         var query = _db.DonHangs
             .AsNoTracking()
             .Include(o => o.ChiTiets)
@@ -113,6 +119,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
 
     public DeliveryOrderDto? GetOrderByCode(string shipperId, string orderCode)
     {
+        SyncPendingOrdersFromMainDb(shipperId);
         var code = orderCode.Trim();
         var order = _db.DonHangs
             .AsNoTracking()
@@ -150,10 +157,22 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
                 "Vui lòng hoàn tất ký nhận điện tử trước khi đánh dấu đã giao.", 400);
         }
 
+        var prevStatus = order.Status;
         order.Status = request.Status;
         if (request.Status == DeliveryStatuses.Rescheduled)
         {
             order.RescheduledDate = request.RescheduledDate?.Date ?? DateTime.Today.AddDays(1);
+        }
+
+        if (prevStatus == DeliveryStatuses.Assigned && request.Status == DeliveryStatuses.Delivering)
+        {
+            _db.LichSus.Add(new GiaoHangLichSuRecord
+            {
+                OrderCode = order.OrderCode,
+                Timestamp = DateTime.Now,
+                Status = DeliveryStatuses.PickedUp,
+                Note = "Đã nhận hàng tại kho để giao"
+            });
         }
 
         _db.LichSus.Add(new GiaoHangLichSuRecord
@@ -167,6 +186,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
         });
 
         _db.SaveChanges();
+        SyncDeliveryStatusToMainDb(order.OrderCode, shipperId, request.Status, request.Note);
         var remitMap = LoadRemittanceMap(shipperId);
         return DeliveryOperationResult<DeliveryOrderDto>.Ok(MapOrder(order, remitMap), "Cập nhật trạng thái thành công.");
     }
@@ -237,6 +257,13 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
         _db.SaveChanges();
         tx.Commit();
 
+        SyncDeliveryStatusToMainDb(
+            order.OrderCode,
+            shipperId,
+            DeliveryStatuses.Delivered,
+            order.KyNhan.DeliveryNote ?? $"Đã giao hàng cho {order.KyNhan.ReceiverName}",
+            order.KyNhan.ProofImageUrl);
+
         var remitMap = LoadRemittanceMap(shipperId);
         return DeliveryOperationResult<DeliveryOrderDto>.Ok(MapOrder(order, remitMap), "Xác nhận giao hàng & ký nhận thành công.");
     }
@@ -274,6 +301,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
 
     public List<DeliveryOrderDto> GetRouteOrders(string shipperId)
     {
+        SyncPendingOrdersFromMainDb(shipperId);
         var orders = _db.DonHangs
             .AsNoTracking()
             .Include(o => o.ChiTiets)
@@ -548,8 +576,272 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
         _db.SaveChanges();
         tx.Commit();
 
+        SyncDeliveryStatusToMainDb(order.OrderCode, shipperId, nextStatus, $"Sự cố [{incident.IncidentType}]: {incident.Description}");
+
         return DeliveryOperationResult<DeliveryIncidentDto>.Ok(MapIncident(incident), "Đã lưu báo cáo sự cố vào SQL Server.", 201);
     }
+
+    public async Task SyncExportedOrderAsync(int maDonHang)
+    {
+        var order = await _mainDb.DonHangs
+            .Include(o => o.ChiTiets).ThenInclude(c => c.SanPham)
+            .Include(o => o.GiaoHang)
+            .FirstOrDefaultAsync(o => o.MaDonHang == maDonHang);
+
+        if (order == null || order.TrangThaiDon != 3)
+            return;
+
+        var defaultShipper = await ResolveTargetShipperAsync(order.GiaoHang?.MaNhanVienGiao, null);
+        if (defaultShipper == null)
+            return;
+
+        await CreateDeliveryOrderFromMainAsync(order, defaultShipper.Value);
+    }
+
+    private void SyncPendingOrdersFromMainDb(string shipperId)
+    {
+        try
+        {
+            int? currentUserId = int.TryParse(shipperId, out var parsed) ? parsed : null;
+            bool isCurrentShipper = currentUserId.HasValue &&
+                _mainDb.NhanVienGiaoHangs.AsNoTracking().Any(n => n.MaNguoiDung == currentUserId.Value);
+
+            var readyOrders = _mainDb.DonHangs
+                .Include(o => o.ChiTiets).ThenInclude(c => c.SanPham)
+                .Include(o => o.GiaoHang)
+                .Where(o => o.TrangThaiDon == 3)
+                .OrderBy(o => o.NgayTao)
+                .ToList();
+
+            if (readyOrders.Count == 0)
+                return;
+
+            var existingCodes = _db.DonHangs
+                .AsNoTracking()
+                .Select(d => d.OrderCode)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var order in readyOrders)
+            {
+                if (existingCodes.Contains(order.SoDonHang))
+                    continue;
+
+                if (order.GiaoHang?.MaNhanVienGiao is int assignedId && currentUserId.HasValue && assignedId != currentUserId.Value)
+                    continue;
+
+                var targetShipperId = order.GiaoHang?.MaNhanVienGiao
+                    ?? (isCurrentShipper ? currentUserId : ResolveTargetShipperAsync(null, null).GetAwaiter().GetResult());
+
+                if (!targetShipperId.HasValue)
+                    continue;
+
+                CreateDeliveryOrderFromMainAsync(order, targetShipperId.Value).GetAwaiter().GetResult();
+                existingCodes.Add(order.SoDonHang);
+            }
+        }
+        catch
+        {
+            // Giữ ổn định portal nếu chưa có dữ liệu hoặc chưa cấu hình shipper
+        }
+    }
+
+    private async Task<int?> ResolveTargetShipperAsync(int? assignedShipperId, int? preferredShipperId)
+    {
+        if (assignedShipperId.HasValue)
+            return assignedShipperId.Value;
+
+        if (preferredShipperId.HasValue &&
+            await _mainDb.NhanVienGiaoHangs.AsNoTracking().AnyAsync(n => n.MaNguoiDung == preferredShipperId.Value))
+        {
+            return preferredShipperId.Value;
+        }
+
+        var defaultShipper = await _mainDb.NhanVienGiaoHangs
+            .AsNoTracking()
+            .Include(n => n.NguoiDung)
+            .OrderByDescending(n => n.NguoiDung != null && n.NguoiDung.Email == "shipper1@noithat.vn")
+            .ThenBy(n => n.MaNguoiDung)
+            .Select(n => (int?)n.MaNguoiDung)
+            .FirstOrDefaultAsync();
+
+        return defaultShipper;
+    }
+
+    private async Task CreateDeliveryOrderFromMainAsync(DonHang order, int shipperUserId)
+    {
+        if (await _db.DonHangs.AnyAsync(d => d.OrderCode == order.SoDonHang))
+            return;
+
+        string shipperIdStr = shipperUserId.ToString();
+        decimal codAmount = (order.PhuongThucThanhToan == "COD" && order.TrangThaiThanhToan == 0)
+            ? order.TongTien
+            : 0m;
+
+        if (order.GiaoHang == null)
+        {
+            _mainDb.GiaoHangs.Add(new GiaoHang
+            {
+                MaDonHang = order.MaDonHang,
+                MaNhanVienGiao = shipperUserId,
+                TrangThai = 1,
+                NgayPhanCong = DateTime.Now,
+                TienThuHo = codAmount,
+                DaThuHo = false,
+                GhiChu = "Chuyển giao từ kho sau khi xuất hàng",
+                NgayTao = DateTime.Now
+            });
+            await _mainDb.SaveChangesAsync();
+        }
+
+        int nextRoute = (await _db.DonHangs
+            .Where(d => d.ShipperId == shipperIdStr && d.Status != DeliveryStatuses.Delivered)
+            .MaxAsync(d => (int?)d.RouteOrder) ?? 0) + 1;
+
+        var record = new GiaoHangDonHangRecord
+        {
+            OrderCode = order.SoDonHang,
+            ShipperId = shipperIdStr,
+            CustomerName = Truncate(order.TenNguoiNhan, 120),
+            CustomerPhone = Truncate(order.SdtNguoiNhan, 30),
+            DeliveryAddress = Truncate(order.DiaChiGiaoHang, 300),
+            District = ExtractDistrict(order.DiaChiGiaoHang),
+            RouteOrder = nextRoute,
+            ScheduledWindow = "Trong ngày",
+            Status = DeliveryStatuses.Assigned,
+            CodAmount = codAmount,
+            ShippingFee = order.PhiVanChuyen,
+            InstallationFee = 0m,
+            RequiresInstallation = false,
+            AssignedDate = DateTime.Today,
+            ChiTiets = order.ChiTiets.Select(c => new GiaoHangChiTietDonRecord
+            {
+                Sku = Truncate(c.SanPham?.MaSKU ?? $"SP-{c.MaSanPham}", 40),
+                ProductName = Truncate(c.TenSanPham, 200),
+                Quantity = c.SoLuong,
+                RequiresAssembly = false
+            }).ToList(),
+            LichSus =
+            [
+                new GiaoHangLichSuRecord
+                {
+                    Timestamp = DateTime.Now,
+                    Status = DeliveryStatuses.Assigned,
+                    Note = "Kho đã xuất kho, sẵn sàng bàn giao cho nhân viên giao hàng."
+                }
+            ]
+        };
+
+        _db.DonHangs.Add(record);
+        await _db.SaveChangesAsync();
+    }
+
+    private void SyncDeliveryStatusToMainDb(string orderCode, string shipperId, string deliveryStatus, string? note, string? proofImageUrl = null)
+    {
+        try
+        {
+            var mainOrder = _mainDb.DonHangs
+                .Include(o => o.GiaoHang)
+                .Include(o => o.ThanhToans)
+                .FirstOrDefault(o => o.SoDonHang == orderCode);
+
+            if (mainOrder == null)
+                return;
+
+            int actorId = ResolveActorUserId(shipperId);
+
+            if (deliveryStatus is DeliveryStatuses.PickedUp or DeliveryStatuses.Delivering)
+            {
+                if (mainOrder.TrangThaiDon == 3)
+                    ExecuteStatusProcedure(mainOrder.MaDonHang, 4, actorId, note ?? "Nhân viên giao hàng đã tiếp nhận và đang giao");
+
+                if (mainOrder.GiaoHang != null)
+                {
+                    mainOrder.GiaoHang.TrangThai = 2;
+                    mainOrder.GiaoHang.NgayLayHang ??= DateTime.Now;
+                    _mainDb.SaveChanges();
+                }
+            }
+            else if (deliveryStatus == DeliveryStatuses.Delivered)
+            {
+                if (mainOrder.TrangThaiDon == 3)
+                    ExecuteStatusProcedure(mainOrder.MaDonHang, 4, actorId, "Nhân viên giao hàng đã tiếp nhận đơn");
+
+                if (mainOrder.TrangThaiDon == 3 || mainOrder.TrangThaiDon == 4)
+                    ExecuteStatusProcedure(mainOrder.MaDonHang, 5, actorId, note ?? "Giao hàng thành công");
+
+                if (mainOrder.GiaoHang != null)
+                {
+                    mainOrder.GiaoHang.TrangThai = 3;
+                    mainOrder.GiaoHang.NgayLayHang ??= DateTime.Now;
+                    mainOrder.GiaoHang.NgayGiaoXong = DateTime.Now;
+                    mainOrder.GiaoHang.DaThuHo = mainOrder.GiaoHang.TienThuHo > 0;
+                    if (!string.IsNullOrWhiteSpace(proofImageUrl))
+                        mainOrder.GiaoHang.AnhXacNhan = proofImageUrl;
+                }
+
+                if (mainOrder.PhuongThucThanhToan == "COD" || mainOrder.TrangThaiThanhToan == 0)
+                {
+                    mainOrder.TrangThaiThanhToan = 1;
+                    var tt = mainOrder.ThanhToans.FirstOrDefault();
+                    if (tt != null && tt.TrangThai != 1)
+                    {
+                        tt.TrangThai = 1;
+                        tt.NgayThanhToan = DateTime.Now;
+                    }
+                }
+
+                _mainDb.SaveChanges();
+            }
+            else if (deliveryStatus is DeliveryStatuses.Failed or DeliveryStatuses.Rescheduled)
+            {
+                if (mainOrder.GiaoHang != null)
+                {
+                    mainOrder.GiaoHang.TrangThai = 4;
+                    mainOrder.GiaoHang.LyDoThatBai = Truncate(note ?? "Giao không thành công / hẹn giao lại", 500);
+                    _mainDb.SaveChanges();
+                }
+            }
+        }
+        catch
+        {
+            // Không làm gián đoạn luồng giao hàng nếu đơn là dữ liệu mẫu độc lập của DeliveryDbContext
+        }
+    }
+
+    private int ResolveActorUserId(string shipperId)
+    {
+        if (int.TryParse(shipperId, out var id) && _mainDb.NguoiDungs.AsNoTracking().Any(u => u.MaNguoiDung == id))
+            return id;
+
+        return _mainDb.NguoiDungs.AsNoTracking().Select(u => u.MaNguoiDung).FirstOrDefault();
+    }
+
+    private void ExecuteStatusProcedure(int maDonHang, byte trangThaiMoi, int nguoiThayDoi, string? ghiChu)
+    {
+        var conn = (SqlConnection)_mainDb.Database.GetDbConnection();
+        if (conn.State != ConnectionState.Open)
+            conn.Open();
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "dbo.sp_CapNhatTrangThaiDon";
+        cmd.CommandType = CommandType.StoredProcedure;
+        cmd.Parameters.AddWithValue("@MaDonHang", maDonHang);
+        cmd.Parameters.AddWithValue("@TrangThaiMoi", trangThaiMoi);
+        cmd.Parameters.AddWithValue("@NguoiThayDoi", nguoiThayDoi);
+        cmd.Parameters.AddWithValue("@GhiChu", string.IsNullOrWhiteSpace(ghiChu) ? DBNull.Value : ghiChu.Trim());
+        cmd.ExecuteNonQuery();
+    }
+
+    private static string ExtractDistrict(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return "Đà Nẵng";
+        var parts = address.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var district = parts.Length >= 2 ? parts[^2] : parts[^1];
+        return Truncate(district, 80);
+    }
+
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 
     private static DeliveryOrderDto MapOrder(GiaoHangDonHangRecord o, Dictionary<string, string> remitMap)
     {
