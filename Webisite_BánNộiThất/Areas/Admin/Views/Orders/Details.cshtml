@@ -26,6 +26,139 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @{
+        var shippers = ViewBag.Shippers as List<Website_BánNộiThất.Areas.Admin.Models.Entities.NguoiDung> ?? new();
+        var assignedDelivery = ViewBag.AssignedDeliveryOrder as Website_BánNộiThất.Data.GiaoHangDonHangRecord;
+        var stockCheck = ViewBag.StockCheckRequest as Website_BánNộiThất.Services.StockCheckRequestRecord;
+    }
+
+    @if (Model.TrangThaiDon != 6 && Model.TrangThaiDon != 7)
+    {
+        <div class="card border-0 shadow-sm p-4 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h5 class="fw-bold mb-1">
+                        <i class="bi bi-boxes me-1 text-success"></i>
+                        Kiểm tra đủ hàng với Nhân viên kho
+                    </h5>
+                    <p class="text-muted small mb-0">
+                        @if (stockCheck == null)
+                        {
+                            <span>Gửi yêu cầu để nhân viên kho kiểm tra tồn kho thực tế trước khi xuất giao.</span>
+                        }
+                        else if (stockCheck.Status == "Confirmed")
+                        {
+                            <span>Xác nhận bởi <strong>@stockCheck.CheckedBy</strong> lúc @stockCheck.CheckedAt?.ToString("dd/MM/yyyy HH:mm") — @stockCheck.Note</span>
+                        }
+                        else if (stockCheck.Status == "Insufficient")
+                        {
+                            <span>Phản hồi bởi <strong>@stockCheck.CheckedBy</strong> lúc @stockCheck.CheckedAt?.ToString("dd/MM/yyyy HH:mm") — @stockCheck.Note</span>
+                        }
+                        else
+                        {
+                            <span>Đã gửi lúc @stockCheck.RequestedAt.ToString("dd/MM/yyyy HH:mm") bởi <strong>@stockCheck.RequestedBy</strong>. Đang chờ nhân viên kho xác nhận.</span>
+                        }
+                    </p>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if (stockCheck != null)
+                    {
+                        if (stockCheck.Status == "Confirmed")
+                        {
+                            <span class="badge bg-success px-3 py-2">
+                                <i class="bi bi-check-circle me-1"></i>Kho xác nhận: Hàng đã đủ
+                            </span>
+                        }
+                        else if (stockCheck.Status == "Insufficient")
+                        {
+                            <span class="badge bg-danger px-3 py-2">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Kho báo: Thiếu hàng
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark px-3 py-2">
+                                <i class="bi bi-hourglass-split me-1"></i>Chờ kho xác nhận
+                            </span>
+                        }
+                    }
+
+                    <form asp-action="RequestWarehouseStockCheck" method="post" class="m-0">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.MaDonHang" />
+                        <button type="submit" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-clipboard-check me-1"></i>
+                            @(stockCheck == null ? "Gửi yêu cầu kiểm tra đủ hàng" : "Gửi lại yêu cầu kiểm tra")
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1">
+                        <i class="bi bi-truck me-1 text-success"></i>
+                        Gửi đơn hàng cho nhân viên giao hàng
+                    </h5>
+                    <p class="text-muted small mb-0">
+                        Xác nhận đơn hàng và chuyển thông tin giao nhận sang cổng Nhân viên giao hàng.
+                    </p>
+                </div>
+                @if (assignedDelivery != null)
+                {
+                    var assignedShipperName = shippers.FirstOrDefault(s => s.MaNguoiDung.ToString() == assignedDelivery.ShipperId)?.HoTen
+                        ?? $"NV #{assignedDelivery.ShipperId}";
+                    <span class="badge bg-success-subtle text-success border border-success px-3 py-2">
+                        Đã gửi cho: <strong>@assignedShipperName</strong> · @Website_BánNộiThất.Models.Entities.DeliveryStatuses.ToLabel(assignedDelivery.Status)
+                    </span>
+                }
+            </div>
+
+            <form asp-action="SendToShipper" method="post" class="row g-2 align-items-end">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.MaDonHang" />
+
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Chọn nhân viên giao hàng</label>
+                    <select name="shipperUserId" class="form-select" required>
+                        @foreach (var s in shippers)
+                        {
+                            <option value="@s.MaNguoiDung" selected="@(assignedDelivery?.ShipperId == s.MaNguoiDung.ToString())">
+                                @s.HoTen (@s.Email)
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Khung giờ giao dự kiến</label>
+                    <select name="scheduledWindow" class="form-select">
+                        <option value="08:30 - 11:30" selected="@(assignedDelivery?.ScheduledWindow == "08:30 - 11:30")">08:30 - 11:30 (Sáng)</option>
+                        <option value="13:30 - 17:30" selected="@(assignedDelivery?.ScheduledWindow == "13:30 - 17:30")">13:30 - 17:30 (Chiều)</option>
+                        <option value="17:30 - 20:30" selected="@(assignedDelivery?.ScheduledWindow == "17:30 - 20:30")">17:30 - 20:30 (Tối)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-send-check me-1"></i>
+                        @(assignedDelivery == null ? "Xác nhận & Gửi giao hàng" : "Cập nhật điều phối")
+                    </button>
+                </div>
+            </form>
+        </div>
+    }
 
     <div class="card border-0 shadow-sm p-4 mb-3">
         <h5 class="fw-bold mb-3">Thông tin đơn hàng</h5>

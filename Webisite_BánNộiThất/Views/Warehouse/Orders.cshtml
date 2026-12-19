@@ -14,6 +14,65 @@
     </a>
 </div>
 
+@{
+    var pendingChecks = ViewBag.PendingStockChecks as List<Website_BánNộiThất.Services.WarehouseStockCheckItemVm> ?? new();
+}
+@if (pendingChecks.Count > 0)
+{
+    <div class="fn-card mb-4 border border-warning">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-clipboard-check text-warning me-2"></i>Yêu cầu kiểm tra đủ hàng từ Admin (@pendingChecks.Count)
+                </h5>
+                <div class="small text-muted">Kiểm tra tồn khả dụng của các sản phẩm dưới đây và xác nhận lại cho Admin</div>
+            </div>
+        </div>
+        <div class="d-flex flex-column gap-3">
+            @foreach (var item in pendingChecks)
+            {
+                <div class="p-3 rounded-3 border bg-light-subtle">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <strong class="text-success">#@item.Request.SoDonHang</strong>
+                            <span class="text-muted small ms-2">Khách: <strong>@item.CustomerName</strong> · Gửi bởi @item.Request.RequestedBy lúc @item.Request.RequestedAt.ToString("dd/MM HH:mm")</span>
+                        </div>
+                        <span class="badge-pill @(item.AllEnough ? "badge-success" : "badge-danger")">
+                            @(item.AllEnough ? "Tồn kho đủ hàng" : "Có sản phẩm thiếu hàng")
+                        </span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 small mb-3">
+                        @foreach (var line in item.Lines)
+                        {
+                            <span class="badge bg-white text-dark border px-2 py-1">
+                                @line.TenSanPham: Đặt <strong>@line.SoLuongDat</strong> / Tồn <strong class="@(line.DuHang ? "text-success" : "text-danger")">@line.TonKhaDung</strong>
+                            </span>
+                        }
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <form asp-action="ConfirmStockCheck" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="maDonHang" value="@item.Request.MaDonHang" />
+                            <input type="hidden" name="isEnough" value="true" />
+                            <button type="submit" class="btn btn-sm btn-success" @(item.AllEnough ? "" : "disabled")>
+                                <i class="bi bi-check-circle me-1"></i>Xác nhận đủ hàng gửi Admin
+                            </button>
+                        </form>
+                        <form asp-action="ConfirmStockCheck" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="maDonHang" value="@item.Request.MaDonHang" />
+                            <input type="hidden" name="isEnough" value="false" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-exclamation-triangle me-1"></i>Báo thiếu hàng
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
         <div class="fn-kpi-card">

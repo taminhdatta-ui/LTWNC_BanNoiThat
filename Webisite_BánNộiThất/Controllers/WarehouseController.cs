@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
+using Website_BánNộiThất.Data;
 
 namespace Website_BánNộiThất.Controllers;
 
@@ -14,10 +16,14 @@ namespace Website_BánNộiThất.Controllers;
 public class WarehouseController : Controller
 {
     private readonly KhoApiClient _api;
+    private readonly FurniturioDbContext _db;
+    private readonly IWebHostEnvironment _env;
 
-    public WarehouseController(KhoApiClient api)
+    public WarehouseController(KhoApiClient api, FurniturioDbContext db, IWebHostEnvironment env)
     {
         _api = api;
+        _db = db;
+        _env = env;
     }
 
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -91,7 +97,73 @@ public class WarehouseController : Controller
     public async Task<IActionResult> Orders(string status = "pending", string? search = null)
     {
         var vm = await _api.GetOrdersAsync(status, search);
+        ViewBag.PendingStockChecks = await LoadPendingStockChecksAsync();
         return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmStockCheck(int maDonHang, bool isEnough, string? note)
+    {
+        var order = await _db.DonHangs.FirstOrDefaultAsync(x => x.MaDonHang == maDonHang);
+        if (order == null) return NotFound();
+
+        var checkerName = User.Identity?.Name ?? "Nhân viên kho";
+        WarehouseStockCheckHelper.ConfirmCheck(_env.ContentRootPath, maDonHang, isEnough, checkerName, note);
+
+        int? userId = AuthService.GetCurrentUserId(User);
+        _db.Set<Website_BánNộiThất.Models.Entities.LichSuTrangThaiDonHang>().Add(new Website_BánNộiThất.Models.Entities.LichSuTrangThaiDonHang
+        {
+            MaDonHang = order.MaDonHang,
+            TrangThaiCu = order.TrangThaiDon,
+            TrangThaiMoi = order.TrangThaiDon,
+            NguoiThayDoi = userId,
+            GhiChu = isEnough
+                ? $"Nhân viên kho ({checkerName}) xác nhận: Hàng đã đủ."
+                : $"Nhân viên kho ({checkerName}) báo: Thiếu hàng.",
+            NgayThayDoi = DateTime.Now
+        });
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = isEnough
+            ? $"Đã xác nhận đủ hàng cho đơn #{order.SoDonHang} gửi về Admin."
+            : $"Đã báo thiếu hàng cho đơn #{order.SoDonHang} gửi về Admin.";
+        return RedirectToAction(nameof(Orders));
+    }
+
+    private async Task<List<WarehouseStockCheckItemVm>> LoadPendingStockChecksAsync()
+    {
+        var pending = WarehouseStockCheckHelper.GetPendingRequests(_env.ContentRootPath);
+        if (pending.Count == 0) return new();
+
+        var ids = pending.Select(p => p.MaDonHang).ToList();
+        var orders = await _db.DonHangs
+            .AsNoTracking()
+            .Include(o => o.ChiTiets)
+                .ThenInclude(c => c.SanPham)
+                    .ThenInclude(s => s!.TonKhos)
+            .Where(o => ids.Contains(o.MaDonHang))
+            .ToListAsync();
+
+        var orderMap = orders.ToDictionary(o => o.MaDonHang);
+        var result = new List<WarehouseStockCheckItemVm>();
+        foreach (var req in pending)
+        {
+            if (!orderMap.TryGetValue(req.MaDonHang, out var o)) continue;
+            result.Add(new WarehouseStockCheckItemVm
+            {
+                Request = req,
+                CustomerName = o.TenNguoiNhan,
+                TrangThaiDon = o.TrangThaiDon,
+                Lines = o.ChiTiets.Select(c => new WarehouseStockCheckLineVm
+                {
+                    TenSanPham = c.TenSanPham,
+                    SoLuongDat = c.SoLuong,
+                    TonKhaDung = c.SanPham?.TonKhos.Sum(t => t.SoLuongKhaDung) ?? 0
+                }).ToList()
+            });
+        }
+        return result;
     }
 
     public async Task<IActionResult> OrderDetail(int id)

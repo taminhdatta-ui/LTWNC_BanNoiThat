@@ -1,4 +1,6 @@
 ﻿using System.Globalization;
+using Website_BánNộiThất.Areas.Admin.Data;
+using Website_BánNộiThất.Areas.Admin.Models.Entities;
 using Website_BánNộiThất.Data;
 using Website_BánNộiThất.Models.Entities;
 using Website_BánNộiThất.Models.ViewModels;
@@ -12,6 +14,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
     private const int MaxSignatureLength = 400_000;
 
     private readonly DeliveryDbContext _db;
+    private readonly QuanLyNoiThatContext _mainDb;
 
     private static readonly Dictionary<string, HashSet<string>> AllowedTransitions = new()
     {
@@ -23,9 +26,10 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
         [DeliveryStatuses.Delivered] = new()
     };
 
-    public SqlDeliveryPortalService(DeliveryDbContext db)
+    public SqlDeliveryPortalService(DeliveryDbContext db, QuanLyNoiThatContext mainDb)
     {
         _db = db;
+        _mainDb = mainDb;
     }
 
     private Dictionary<string, string> LoadRemittanceMap(string shipperId)
@@ -167,6 +171,7 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
         });
 
         _db.SaveChanges();
+        SyncMainOrderStatus(order.OrderCode, request.Status, shipperId, request.Note);
         var remitMap = LoadRemittanceMap(shipperId);
         return DeliveryOperationResult<DeliveryOrderDto>.Ok(MapOrder(order, remitMap), "Cập nhật trạng thái thành công.");
     }
@@ -236,9 +241,51 @@ public class SqlDeliveryPortalService : IDeliveryPortalService
 
         _db.SaveChanges();
         tx.Commit();
+        SyncMainOrderStatus(order.OrderCode, DeliveryStatuses.Delivered, shipperId, $"Người nhận ký xác nhận: {order.KyNhan.ReceiverName}");
 
         var remitMap = LoadRemittanceMap(shipperId);
         return DeliveryOperationResult<DeliveryOrderDto>.Ok(MapOrder(order, remitMap), "Xác nhận giao hàng & ký nhận thành công.");
+    }
+
+    private void SyncMainOrderStatus(string orderCode, string deliveryStatus, string shipperId, string? note)
+    {
+        var mainOrder = _mainDb.DonHangs.FirstOrDefault(d => d.SoDonHang == orderCode);
+        if (mainOrder is null) return;
+
+        byte? mappedStatus = deliveryStatus switch
+        {
+            DeliveryStatuses.PickedUp => 3,    // Sẵn sàng giao / Đã nhận hàng từ kho
+            DeliveryStatuses.Delivering => 4,  // Đang giao
+            DeliveryStatuses.Delivered => 5,   // Hoàn thành
+            _ => null
+        };
+
+        if (!mappedStatus.HasValue) return;
+
+        var now = DateTime.Now;
+        byte oldStatus = mainOrder.TrangThaiDon;
+        mainOrder.TrangThaiDon = mappedStatus.Value;
+        mainOrder.NgayCapNhat = now;
+
+        if (mappedStatus.Value == 5 && string.Equals(mainOrder.PhuongThucThanhToan, "COD", StringComparison.OrdinalIgnoreCase))
+        {
+            mainOrder.TrangThaiThanhToan = 1; // Đã thanh toán COD
+        }
+
+        int? shipperUserId = int.TryParse(shipperId, out var uid) ? uid : null;
+        _mainDb.LichSuTrangThaiDonHangs.Add(new Website_BánNộiThất.Areas.Admin.Models.Entities.LichSuTrangThaiDonHang
+        {
+            MaDonHang = mainOrder.MaDonHang,
+            TrangThaiCu = oldStatus,
+            TrangThaiMoi = mappedStatus.Value,
+            NguoiThayDoi = shipperUserId,
+            GhiChu = string.IsNullOrWhiteSpace(note)
+                ? $"Nhân viên giao hàng cập nhật: {DeliveryStatuses.ToLabel(deliveryStatus)}"
+                : $"Nhân viên giao hàng: {note.Trim()}",
+            NgayThayDoi = now
+        });
+
+        _mainDb.SaveChanges();
     }
 
     public DeliveryOperationResult<DeliveryOrderDto> SaveProofImage(string shipperId, string orderCode, string publicUrl)

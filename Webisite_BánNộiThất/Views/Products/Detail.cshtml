@@ -202,7 +202,21 @@
 
             <form asp-controller="Cart" asp-action="Add" method="post" class="d-flex flex-wrap align-items-center gap-3 mb-4">
                 <input type="hidden" name="productId" value="@p.MaSanPham" />
-                <div class="input-group" style="width:120px;height:52px;">
+                <style>
+                    #pd-qty::-webkit-outer-spin-button,
+                    #pd-qty::-webkit-inner-spin-button {
+                        -webkit-appearance: none;
+                        margin: 0;
+                    }
+                    #pd-qty {
+                        -moz-appearance: textfield;
+                        appearance: textfield;
+                        min-width: 44px;
+                        padding-left: 4px;
+                        padding-right: 4px;
+                    }
+                </style>
+                <div class="input-group" style="width:128px;height:52px;">
                     <button type="button" class="btn btn-outline-secondary" onclick="const q=document.getElementById('pd-qty');q.value=Math.max(1,parseInt(q.value)-1)">-</button>
                     <input id="pd-qty" name="quantity" type="number" value="1" min="1" max="@Math.Max(1, Model.TonKhaDung)" class="form-control text-center fw-semibold" />
                     <button type="button" class="btn btn-outline-secondary" onclick="const q=document.getElementById('pd-qty');q.value=Math.min(@Math.Max(1, Model.TonKhaDung),parseInt(q.value)+1)">+</button>

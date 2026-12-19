@@ -3,6 +3,8 @@ using Website_BánNộiThất.Areas.Admin.Data;
 using Website_BánNộiThất.Areas.Admin.Helpers;
 using Website_BánNộiThất.Areas.Admin.Models.Entities;
 using Website_BánNộiThất.Areas.Admin.ViewModels.Orders;
+using Website_BánNộiThất.Data;
+using Website_BánNộiThất.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +16,14 @@ namespace Website_BánNộiThất.Areas.Admin.Controllers;
 public class OrdersController : Controller
 {
     private readonly QuanLyNoiThatContext _context;
+    private readonly DeliveryDbContext _deliveryDb;
+    private readonly IWebHostEnvironment _env;
 
-    public OrdersController(QuanLyNoiThatContext context)
+    public OrdersController(QuanLyNoiThatContext context, DeliveryDbContext deliveryDb, IWebHostEnvironment env)
     {
         _context = context;
+        _deliveryDb = deliveryDb;
+        _env = env;
     }
 
     // GET: /Orders
@@ -129,7 +135,185 @@ public class OrdersController : Controller
         if (order == null)
             return NotFound();
 
+        ViewBag.Shippers = await _context.NguoiDungs
+            .AsNoTracking()
+            .Where(u => u.MaVaiTroNavigation.TenVaiTro == "NhanVienGiaoHang" && u.TrangThai == 1)
+            .OrderBy(u => u.HoTen)
+            .ToListAsync();
+
+        ViewBag.AssignedDeliveryOrder = await _deliveryDb.DonHangs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.OrderCode == order.SoDonHang);
+
+        ViewBag.StockCheckRequest = WarehouseStockCheckHelper.GetByOrderId(_env.ContentRootPath, order.MaDonHang);
+
         return View(order);
+    }
+
+    // POST: /Orders/RequestWarehouseStockCheck
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestWarehouseStockCheck(int id)
+    {
+        var order = await _context.DonHangs.FirstOrDefaultAsync(x => x.MaDonHang == id);
+        if (order == null)
+            return NotFound();
+
+        if (order.TrangThaiDon == 6 || order.TrangThaiDon == 7)
+        {
+            TempData["Error"] = "Không thể gửi yêu cầu kiểm tra kho cho đơn hàng đã hủy hoặc hoàn trả.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var adminName = User.Identity?.Name ?? "Quản trị viên";
+        WarehouseStockCheckHelper.RequestCheck(_env.ContentRootPath, order.MaDonHang, order.SoDonHang, adminName);
+
+        int? adminUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+        _context.LichSuTrangThaiDonHangs.Add(new LichSuTrangThaiDonHang
+        {
+            MaDonHang = order.MaDonHang,
+            TrangThaiCu = order.TrangThaiDon,
+            TrangThaiMoi = order.TrangThaiDon,
+            NguoiThayDoi = adminUserId,
+            GhiChu = "Admin đã gửi yêu cầu kiểm tra đủ hàng cho nhân viên kho.",
+            NgayThayDoi = DateTime.Now
+        });
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = $"Đã gửi yêu cầu kiểm tra đủ hàng cho đơn {order.SoDonHang} tới Nhân viên kho.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    // POST: /Orders/SendToShipper
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendToShipper(int id, int shipperUserId, string? scheduledWindow)
+    {
+        var order = await _context.DonHangs
+            .Include(x => x.ChiTietDonHangs)
+                .ThenInclude(c => c.MaSanPhamNavigation)
+            .FirstOrDefaultAsync(x => x.MaDonHang == id);
+
+        if (order == null)
+            return NotFound();
+
+        if (order.TrangThaiDon == 6 || order.TrangThaiDon == 7)
+        {
+            TempData["Error"] = "Không thể gửi đơn hàng đã hủy hoặc hoàn trả cho nhân viên giao hàng.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var shipper = await _context.NguoiDungs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.MaNguoiDung == shipperUserId && u.MaVaiTroNavigation.TenVaiTro == "NhanVienGiaoHang");
+
+        if (shipper == null)
+        {
+            TempData["Error"] = "Vui lòng chọn nhân viên giao hàng hợp lệ.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        int? adminUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+        var now = DateTime.Now;
+
+        if (order.TrangThaiDon == 0)
+        {
+            byte oldStatus = order.TrangThaiDon;
+            order.TrangThaiDon = 1; // Đã xác nhận
+            order.NguoiXacNhan = adminUserId;
+            order.NgayCapNhat = now;
+            _context.LichSuTrangThaiDonHangs.Add(new LichSuTrangThaiDonHang
+            {
+                MaDonHang = order.MaDonHang,
+                TrangThaiCu = oldStatus,
+                TrangThaiMoi = 1,
+                NguoiThayDoi = adminUserId,
+                GhiChu = $"Admin xác nhận và gửi đơn hàng cho nhân viên giao hàng {shipper.HoTen}.",
+                NgayThayDoi = now
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        var windowText = string.IsNullOrWhiteSpace(scheduledWindow) ? "08:30 - 11:30" : scheduledWindow.Trim();
+        var shipperIdStr = shipper.MaNguoiDung.ToString();
+
+        var existingDelivery = await _deliveryDb.DonHangs
+            .Include(d => d.ChiTiets)
+            .Include(d => d.LichSus)
+            .FirstOrDefaultAsync(d => d.OrderCode == order.SoDonHang);
+
+        if (existingDelivery == null)
+        {
+            var nextRoute = (await _deliveryDb.DonHangs
+                .Where(d => d.ShipperId == shipperIdStr && d.AssignedDate == DateTime.Today)
+                .MaxAsync(d => (int?)d.RouteOrder) ?? 0) + 1;
+
+            var district = ExtractDistrict(order.DiaChiGiaoHang);
+            var codAmount = string.Equals(order.PhuongThucThanhToan, "COD", StringComparison.OrdinalIgnoreCase) && order.TrangThaiThanhToan != 1
+                ? order.TongTien
+                : 0m;
+
+            var deliveryRecord = new GiaoHangDonHangRecord
+            {
+                OrderCode = order.SoDonHang,
+                ShipperId = shipperIdStr,
+                CustomerName = order.TenNguoiNhan,
+                CustomerPhone = order.SdtNguoiNhan,
+                DeliveryAddress = order.DiaChiGiaoHang,
+                District = district,
+                RouteOrder = nextRoute,
+                ScheduledWindow = windowText,
+                Status = "Assigned",
+                CodAmount = codAmount,
+                ShippingFee = order.PhiVanChuyen,
+                InstallationFee = 0m,
+                RequiresInstallation = false,
+                AssignedDate = DateTime.Today,
+                ChiTiets = order.ChiTietDonHangs.Select(c => new GiaoHangChiTietDonRecord
+                {
+                    OrderCode = order.SoDonHang,
+                    Sku = c.MaSanPhamNavigation?.MaSku ?? $"SP-{c.MaSanPham}",
+                    ProductName = c.TenSanPham,
+                    Quantity = c.SoLuong,
+                    RequiresAssembly = false
+                }).ToList(),
+                LichSus =
+                [
+                    new GiaoHangLichSuRecord
+                    {
+                        OrderCode = order.SoDonHang,
+                        Timestamp = now,
+                        Status = "Assigned",
+                        Note = $"Admin đã gửi đơn hàng cho nhân viên giao hàng {shipper.HoTen}."
+                    }
+                ]
+            };
+
+            _deliveryDb.DonHangs.Add(deliveryRecord);
+        }
+        else
+        {
+            existingDelivery.ShipperId = shipperIdStr;
+            existingDelivery.ScheduledWindow = windowText;
+            _deliveryDb.LichSus.Add(new GiaoHangLichSuRecord
+            {
+                OrderCode = order.SoDonHang,
+                Timestamp = now,
+                Status = existingDelivery.Status,
+                Note = $"Admin phân công lại đơn hàng cho nhân viên giao hàng {shipper.HoTen}."
+            });
+        }
+
+        await _deliveryDb.SaveChangesAsync();
+        TempData["Success"] = $"Đã xác nhận và gửi thông tin đơn {order.SoDonHang} cho nhân viên giao hàng {shipper.HoTen}.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private static string ExtractDistrict(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return "Đà Nẵng";
+        var parts = address.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length >= 2 ? parts[^2] : address;
     }
 
     // GET: /Orders/Edit/5
