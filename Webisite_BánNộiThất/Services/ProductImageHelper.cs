@@ -94,19 +94,29 @@ public static class ProductImageHelper
     }
 
     /// <summary>
-    /// Tìm đường dẫn mô hình 3D (.glb / .gltf) tương ứng theo MaSKU nếu tồn tại trên đĩa.
+    /// Tìm đường dẫn mô hình 3D (.glb / .gltf) được gắn cho sản phẩm hoặc theo MaSKU nếu tồn tại trên đĩa.
     /// </summary>
     public static string? GetModel3DUrl(SanPham? product, string? webRootPath)
     {
-        if (product == null || string.IsNullOrWhiteSpace(product.MaSKU) || string.IsNullOrEmpty(webRootPath))
+        if (product == null || string.IsNullOrEmpty(webRootPath))
+            return null;
+
+        var assigned = Product3DModelHelper.GetAssignedModelUrl(product.MaSanPham, webRootPath);
+        if (!string.IsNullOrEmpty(assigned))
+            return assigned;
+
+        if (string.IsNullOrWhiteSpace(product.MaSKU))
             return null;
 
         var sku = product.MaSKU.Trim();
         foreach (var ext in new[] { ".glb", ".gltf" })
         {
+            var rel3D = Path.Combine(Product3DModelHelper.FolderName, $"{sku}{ext}");
+            if (File.Exists(Path.Combine(webRootPath, rel3D)))
+                return $"/{Product3DModelHelper.FolderName}/{sku}{ext}";
+
             var rel = Path.Combine("models", "products", $"{sku}{ext}");
-            var full = Path.Combine(webRootPath, rel);
-            if (File.Exists(full))
+            if (File.Exists(Path.Combine(webRootPath, rel)))
                 return $"/models/products/{sku}{ext}";
         }
         return null;

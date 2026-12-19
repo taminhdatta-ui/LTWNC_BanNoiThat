@@ -1,0 +1,201 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+    var orderCode = ViewData["OrderCode"]?.ToString() ?? "";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="dlv-card mb-3" id="orderSummary">
+                <p class="text-muted mb-0">Đang tải chi tiết đơn hàng...</p>
+            </div>
+
+            <div class="dlv-card mb-3">
+                <h2 class="h6 fw-bold mb-3">Sản phẩm nội thất trong đơn</h2>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Mã SKU</th><th>Tên sản phẩm</th><th>SL</th><th>Lắp đặt</th></tr></thead>
+                        <tbody id="itemsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="dlv-card">
+                <h2 class="h6 fw-bold mb-3">Lịch sử xử lý</h2>
+                <ul class="dlv-timeline" id="timelineList"></ul>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="dlv-card mb-3">
+                <h2 class="h6 fw-bold mb-3">Cập nhật trạng thái nhanh</h2>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button class="btn btn-outline-dark btn-sm" onclick="changeStatus('PickedUp')">Đã nhận hàng</button>
+                    <button class="btn dlv-btn-accent btn-sm" onclick="changeStatus('Delivering')">Bắt đầu giao</button>
+                    <a class="btn btn-outline-danger btn-sm" href="/giao-hang/su-co?order=@Uri.EscapeDataString(orderCode)">Báo sự cố</a>
+                </div>
+                <input type="text" id="statusNote" class="form-control form-control-sm" placeholder="Ghi chú trạng thái (tùy chọn)" />
+            </div>
+
+            <div class="dlv-card mb-3">
+                <h2 class="h6 fw-bold mb-3">Xác nhận giao & Ký nhận điện tử</h2>
+                <div class="mb-2">
+                    <label class="form-label small">Tên người nhận</label>
+                    <input type="text" id="receiverName" class="form-control" placeholder="Họ tên người nhận hàng" />
+                </div>
+                <div class="form-check mb-2" id="assemblyWrap" style="display:none;">
+                    <input class="form-check-input" type="checkbox" id="assemblyCompleted" />
+                    <label class="form-check-label small" for="assemblyCompleted">Đã hoàn tất lắp đặt nội thất tại nhà khách</label>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small d-flex justify-content-between">
+                        <span>Chữ ký người nhận</span>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="btnClearSig">Xóa ký lại</button>
+                    </label>
+                    <canvas id="signatureCanvas" class="dlv-signature-pad"></canvas>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Ghi chú bàn giao</label>
+                    <textarea id="deliveryNote" class="form-control" rows="2" placeholder="Ví dụ: Hàng nguyên vẹn, đã thu đủ tiền COD..."></textarea>
+                </div>
+                <button class="btn dlv-btn-primary w-100" id="btnConfirmDelivery">Xác nhận đã giao thành công</button>
+            </div>
+
+            <div class="dlv-card">
+                <h2 class="h6 fw-bold mb-2">Ảnh minh chứng giao hàng</h2>
+                <input type="file" id="proofInput" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" />
+                <button class="btn btn-outline-dark btn-sm w-100 mb-2" id="btnUploadProof">Tải ảnh lên</button>
+                <div id="proofPreview"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        const orderCode = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(orderCode));
+        const { request, formatVnd, formatDateTime, escapeHtml, statusBadge, toast, createSignaturePad } = DeliveryApp;
+        const sigPad = createSignaturePad("signatureCanvas");
+
+        async function loadDetail() {
+            try {
+                const { data: o } = await request(`/orders/${encodeURIComponent(orderCode)}`);
+                const safeSig = o.signatureDataUrl && o.signatureDataUrl.startsWith("data:image/png;base64,")
+                    ? o.signatureDataUrl
+                    : null;
+
+                document.getElementById("orderSummary").innerHTML = `
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <div class="small text-muted">Mã đơn hàng</div>
+                                    <h2 class="h5 fw-bold mb-0">${escapeHtml(o.orderCode)}</h2>
+                                </div>
+                                ${statusBadge(o.status, o.statusLabel)}
+                            </div>
+                            <hr class="my-2" />
+                            <div class="row g-2 small">
+                                <div class="col-sm-6"><strong>Khách hàng:</strong> ${escapeHtml(o.customerName)}</div>
+                                <div class="col-sm-6"><strong>SĐT:</strong> <a href="tel:${escapeHtml(o.customerPhone)}">${escapeHtml(o.customerPhone)}</a></div>
+                                <div class="col-12"><strong>Địa chỉ:</strong> ${escapeHtml(o.deliveryAddress)}</div>
+                                <div class="col-sm-6"><strong>Khung giờ:</strong> ${escapeHtml(o.scheduledWindow)}</div>
+                                <div class="col-sm-6"><strong>Thu hộ COD:</strong> <span class="fw-bold text-danger">${formatVnd(o.codAmount)}</span></div>
+                                <div class="col-sm-6"><strong>Phí vận chuyển:</strong> ${formatVnd(o.shippingFee)}</div>
+                                <div class="col-sm-6"><strong>Phụ phí lắp đặt:</strong> ${formatVnd(o.installationFee)}</div>
+                            </div>
+                            ${safeSig ? `
+                                <div class="mt-3 p-2 border rounded-3 bg-light">
+                                    <div class="small fw-semibold mb-1">Chữ ký điện tử đã lưu (${escapeHtml(o.receiverName)})</div>
+                                    <img src="${safeSig}" alt="Chữ ký người nhận" style="max-height:110px;background:#fff;border:1px solid #ddd;border-radius:6px;" />
+                                </div>` : ""}
+                        `;
+
+                document.getElementById("itemsBody").innerHTML = o.items.map(i => `
+                            <tr>
+                                <td>${escapeHtml(i.sku)}</td>
+                                <td>${escapeHtml(i.productName)}</td>
+                                <td>${i.quantity}</td>
+                                <td>${i.requiresAssembly ? "Có" : "Không"}</td>
+                            </tr>`).join("");
+
+                document.getElementById("timelineList").innerHTML = o.timeline.map(t => `
+                            <li>
+                                <div class="small fw-semibold">${escapeHtml(t.statusLabel)} · <span class="text-muted fw-normal">${formatDateTime(t.timestamp)}</span></div>
+                                <div class="small text-muted">${escapeHtml(t.note)}</div>
+                            </li>`).join("");
+
+                document.getElementById("assemblyWrap").style.display = o.requiresInstallation ? "block" : "none";
+                document.getElementById("receiverName").value = o.receiverName || o.customerName;
+
+                if (o.proofImageUrl) {
+                    document.getElementById("proofPreview").innerHTML =
+                        `<img src="${escapeHtml(o.proofImageUrl)}" class="img-fluid rounded-3 border" alt="Ảnh minh chứng" />`;
+                }
+
+                if (o.status === "Delivered") {
+                    const btn = document.getElementById("btnConfirmDelivery");
+                    btn.disabled = true;
+                    btn.textContent = "Đơn đã hoàn tất giao hàng";
+                }
+            } catch (err) {
+                toast(err.message, true);
+            }
+        }
+
+        window.changeStatus = async function (nextStatus) {
+            try {
+                const note = document.getElementById("statusNote").value.trim();
+                await request(`/orders/${encodeURIComponent(orderCode)}/status`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ status: nextStatus, note })
+                });
+                toast("Đã cập nhật trạng thái đơn hàng.");
+                await loadDetail();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        };
+
+        document.getElementById("btnClearSig").addEventListener("click", () => sigPad?.clear());
+
+        document.getElementById("btnConfirmDelivery").addEventListener("click", async () => {
+            const receiverName = document.getElementById("receiverName").value.trim();
+            if (!receiverName) return toast("Vui lòng nhập tên người nhận.", true);
+            if (!sigPad || sigPad.isEmpty()) return toast("Vui lòng ký nhận điện tử trước khi xác nhận.", true);
+
+            try {
+                await request(`/orders/${encodeURIComponent(orderCode)}/confirm`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        receiverName,
+                        signatureDataUrl: sigPad.toDataUrl(),
+                        deliveryNote: document.getElementById("deliveryNote").value.trim(),
+                        assemblyCompleted: document.getElementById("assemblyCompleted").checked
+                    })
+                });
+                toast("Đã xác nhận giao hàng & lưu chữ ký điện tử.");
+                await loadDetail();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        });
+
+        document.getElementById("btnUploadProof").addEventListener("click", async () => {
+            const file = document.getElementById("proofInput").files[0];
+            if (!file) return toast("Vui lòng chọn ảnh trước.", true);
+            const fd = new FormData();
+            fd.append("file", file);
+            try {
+                await request(`/orders/${encodeURIComponent(orderCode)}/proof`, { method: "POST", body: fd });
+                toast("Đã tải ảnh minh chứng lên.");
+                await loadDetail();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        });
+
+        loadDetail();
+    </script>
+}
+

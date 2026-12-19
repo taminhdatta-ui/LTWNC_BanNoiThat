@@ -1,0 +1,106 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="dlv-card mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small text-muted">Tìm kiếm</label>
+                <input type="text" id="filterSearch" class="form-control" placeholder="Mã đơn, tên khách, SĐT, địa chỉ..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Trạng thái</label>
+                <select id="filterStatus" class="form-select">
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="Assigned">Chờ lấy hàng</option>
+                    <option value="PickedUp">Đã nhận hàng</option>
+                    <option value="Delivering">Đang giao</option>
+                    <option value="Delivered">Đã giao thành công</option>
+                    <option value="Rescheduled">Hẹn giao lại</option>
+                    <option value="Failed">Giao thất bại</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check mb-2">
+                    <input type="checkbox" class="form-check-input" id="filterCodOnly" />
+                    <label class="form-check-label small" for="filterCodOnly">Chỉ đơn COD</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button class="btn dlv-btn-primary" id="btnFilter">Lọc đơn</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="dlv-card">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Khách hàng</th>
+                        <th>Địa chỉ</th>
+                        <th>Thu hộ (COD)</th>
+                        <th>Phí ship / Lắp đặt</th>
+                        <th>Trạng thái</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="ordersBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        const { request, formatVnd, escapeHtml, statusBadge, toast } = DeliveryApp;
+
+        async function loadOrders() {
+            const q = new URLSearchParams({
+                status: document.getElementById("filterStatus").value,
+                search: document.getElementById("filterSearch").value.trim(),
+                codOnly: document.getElementById("filterCodOnly").checked ? "true" : "false"
+            });
+
+            try {
+                const { data } = await request("/orders?" + q.toString());
+                document.getElementById("ordersBody").innerHTML = data.length
+                    ? data.map(o => `
+                                <tr>
+                                    <td class="fw-semibold">
+                                        ${escapeHtml(o.orderCode)}
+                                        ${o.requiresInstallation ? '<div class="small text-warning fw-normal">Cần lắp đặt</div>' : ""}
+                                    </td>
+                                    <td>
+                                        <div>${escapeHtml(o.customerName)}</div>
+                                        <div class="small text-muted">${escapeHtml(o.customerPhone)}</div>
+                                    </td>
+                                    <td class="small">${escapeHtml(o.deliveryAddress)}</td>
+                                    <td class="fw-semibold">${o.codAmount > 0 ? formatVnd(o.codAmount) : "0 ₫"}</td>
+                                    <td class="small">
+                                        Ship: ${formatVnd(o.shippingFee)}<br/>
+                                        Lắp đặt: ${formatVnd(o.installationFee)}
+                                    </td>
+                                    <td>${statusBadge(o.status, o.statusLabel)}</td>
+                                    <td class="text-end">
+                                        <a class="btn btn-outline-dark btn-sm rounded-3" href="/giao-hang/don-hang/${encodeURIComponent(o.orderCode)}">Chi tiết</a>
+                                    </td>
+                                </tr>`).join("")
+                    : `<tr><td colspan="7" class="text-center text-muted py-4">Không có đơn phù hợp bộ lọc.</td></tr>`;
+            } catch (err) {
+                toast(err.message, true);
+            }
+        }
+
+        document.getElementById("btnFilter").addEventListener("click", loadOrders);
+        document.getElementById("filterStatus").addEventListener("change", loadOrders);
+        document.getElementById("filterCodOnly").addEventListener("change", loadOrders);
+        document.getElementById("filterSearch").addEventListener("keydown", e => { if (e.key === "Enter") loadOrders(); });
+        loadOrders();
+    </script>
+}
+

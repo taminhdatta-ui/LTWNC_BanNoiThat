@@ -45,7 +45,6 @@
                 </ul>
             </li>
             <li><a asp-controller="Products" asp-action="Index">Sản phẩm</a></li>
-            <li><a asp-controller="Home" asp-action="InteriorDesign">Thiết kế nội thất</a></li>
             <li><a asp-controller="Products" asp-action="Index" asp-route-sale="true">Khuyến mãi</a></li>
         </ul>
 
@@ -164,9 +163,8 @@
                     <div class="col-6 col-md-3">
                         <h5>Công ty</h5>
                         <ul>
-                            <li><a asp-controller="Home" asp-action="InteriorDesign">Về chúng tôi</a></li>
+                            <li><a asp-controller="Home" asp-action="Privacy">Về chúng tôi</a></li>
                             <li><a asp-controller="Products" asp-action="Index">Sản phẩm nội thất</a></li>
-                            <li><a asp-controller="Home" asp-action="InteriorDesign">Thiết kế nội thất</a></li>
                             <li><a asp-controller="Home" asp-action="Privacy">Liên hệ</a></li>
                         </ul>
                     </div>
@@ -217,7 +215,7 @@
         <button id="fn-chat-close" class="btn btn-sm text-white"><i class="bi bi-x-lg"></i></button>
     </div>
     <div id="fn-chat-messages" class="fn-chat-messages">
-        <div class="fn-chat-msg bot">Xin chào! Tôi có thể giúp bạn tìm sofa, bàn ăn, kiểm tra mã giảm giá <b>WELCOME10</b> hoặc tra cứu đơn hàng.</div>
+        <div class="fn-chat-msg bot">Xin chào! Tôi có thể giúp bạn tìm sofa, bàn ăn, kiểm tra mã giảm giá <b>WELCOME10</b>, tra cứu đơn hàng hoặc gõ <b>đặt ngay "Tên sản phẩm"</b> để chuyển thẳng đến thanh toán.</div>
     </div>
     <form id="fn-chat-form" class="p-2 border-top d-flex gap-2 bg-white">
         <input id="fn-chat-input" type="text" class="form-control form-control-sm rounded-pill" placeholder="Nhập câu hỏi..." />

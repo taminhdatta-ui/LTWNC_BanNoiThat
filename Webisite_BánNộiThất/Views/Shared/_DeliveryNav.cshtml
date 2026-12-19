@@ -1,0 +1,23 @@
+﻿@{
+    var activeTab = (ViewData["ActiveTab"]?.ToString() ?? "dashboard").ToLowerInvariant();
+}
+<div class="dlv-hero">
+    <div>
+        <div class="dlv-hero-kicker"><i class="bi bi-box-seam"></i> Furniturio Delivery Portal</div>
+        <h1>@ViewData["Title"]</h1>
+        <p>Quản lý giao nhận, lắp đặt nội thất và thu hộ (COD) đồng bộ qua RESTful API</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 position-relative">
+        <a href="/giao-hang/thu-ho" class="btn dlv-btn-accent btn-sm"><i class="bi bi-cash-coin me-1"></i>Quản lý COD</a>
+        <a href="/giao-hang/su-co" class="dlv-btn-hero-ghost"><i class="bi bi-exclamation-triangle me-1"></i>Báo cáo sự cố</a>
+    </div>
+</div>
+
+<nav class="dlv-nav" aria-label="Điều hướng nhân viên giao hàng">
+    <a href="/giao-hang" class="@(activeTab == "dashboard" ? "active" : "")"><i class="bi bi-speedometer2"></i> Tổng quan</a>
+    <a href="/giao-hang/don-hang" class="@(activeTab == "orders" ? "active" : "")"><i class="bi bi-receipt"></i> Đơn hàng</a>
+    <a href="/giao-hang/lo-trinh" class="@(activeTab == "route" ? "active" : "")"><i class="bi bi-signpost-split"></i> Lộ trình</a>
+    <a href="/giao-hang/thu-ho" class="@(activeTab == "cod" ? "active" : "")"><i class="bi bi-wallet2"></i> Thu hộ (COD)</a>
+    <a href="/giao-hang/thu-nhap" class="@(activeTab == "income" ? "active" : "")"><i class="bi bi-graph-up-arrow"></i> Thu nhập</a>
+    <a href="/giao-hang/su-co" class="@(activeTab == "incidents" ? "active" : "")"><i class="bi bi-shield-exclamation"></i> Sự cố</a>
+</nav>

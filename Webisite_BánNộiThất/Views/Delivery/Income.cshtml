@@ -1,0 +1,66 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="dlv-card mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="fw-semibold">Bảng kê thu nhập theo tháng</div>
+        <div class="d-flex gap-2 align-items-center">
+            <input type="month" id="incomeMonth" class="form-control form-control-sm" value="@DateTime.Today.ToString("yyyy-MM")" />
+            <button class="btn dlv-btn-primary btn-sm" id="btnLoadIncome">Xem</button>
+        </div>
+    </div>
+
+    <div class="dlv-kpi-grid" id="incomeKpis"></div>
+
+    <div class="dlv-card">
+        <h2 class="h6 fw-bold mb-3">Chi tiết thu nhập từng đơn hoàn tất</h2>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr><th>Mã đơn</th><th>Ngày hoàn tất</th><th>Khu vực</th><th>Phí vận chuyển</th><th>Phụ phí lắp đặt</th><th>Tổng đơn</th></tr>
+                </thead>
+                <tbody id="incomeBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        const { request, formatVnd, formatDateTime, escapeHtml, toast } = DeliveryApp;
+
+        async function loadIncome() {
+            const month = document.getElementById("incomeMonth").value;
+            try {
+                const { data } = await request(`/income?month=${encodeURIComponent(month)}`);
+                document.getElementById("incomeKpis").innerHTML = `
+                            <div class="dlv-card"><div class="dlv-kpi-label">Lương cứng</div><div class="dlv-kpi-value">${formatVnd(data.baseSalary)}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Phí vận chuyển (${data.completedOrdersCount} đơn)</div><div class="dlv-kpi-value">${formatVnd(data.totalShippingFee)}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Phụ phí lắp đặt</div><div class="dlv-kpi-value">${formatVnd(data.totalInstallationFee)}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Thưởng KPI</div><div class="dlv-kpi-value">${formatVnd(data.bonus)}</div></div>
+                            <div class="dlv-card dlv-kpi-accent"><div class="dlv-kpi-label">Tổng thực nhận</div><div class="dlv-kpi-value">${formatVnd(data.totalIncome)}</div></div>
+                        `;
+                document.getElementById("incomeBody").innerHTML = data.rows.length
+                    ? data.rows.map(r => `
+                                <tr>
+                                    <td class="fw-semibold">${escapeHtml(r.orderCode)}</td>
+                                    <td class="small">${formatDateTime(r.deliveredAt)}</td>
+                                    <td>${escapeHtml(r.district)}</td>
+                                    <td>${formatVnd(r.shippingFee)}</td>
+                                    <td>${formatVnd(r.installationFee)}</td>
+                                    <td class="fw-semibold">${formatVnd(r.rowTotal)}</td>
+                                </tr>`).join("")
+                    : `<tr><td colspan="6" class="text-center text-muted py-4">Chưa có đơn hoàn tất trong tháng ${escapeHtml(data.month)}.</td></tr>`;
+            } catch (err) {
+                toast(err.message, true);
+            }
+        }
+
+        document.getElementById("btnLoadIncome").addEventListener("click", loadIncome);
+        loadIncome();
+    </script>
+}
+
