@@ -20,6 +20,19 @@ using Website_BánNộiThất.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews()
+    .AddRazorOptions(options =>
+    {
+        options.ViewLocationFormats.Clear();
+        options.ViewLocationFormats.Add("/Views/Customer/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Add("/Views/Customer/Shared/{0}.cshtml");
+        options.ViewLocationFormats.Add("/Views/{1}/{0}.cshtml");
+        options.ViewLocationFormats.Add("/Views/Shared/{0}.cshtml");
+
+        options.AreaViewLocationFormats.Clear();
+        options.AreaViewLocationFormats.Add("/Views/{2}/{1}/{0}.cshtml");
+        options.AreaViewLocationFormats.Add("/Views/{2}/Shared/{0}.cshtml");
+        options.AreaViewLocationFormats.Add("/Views/Shared/{0}.cshtml");
+    })
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
@@ -170,9 +183,11 @@ builder.Services.AddSwaggerGen(options =>
         return docName switch
         {
             "store-v1" => !path.StartsWith("api/admin", StringComparison.OrdinalIgnoreCase)
-                       && !path.StartsWith("api/warehouse", StringComparison.OrdinalIgnoreCase),
+                       && !path.StartsWith("api/warehouse", StringComparison.OrdinalIgnoreCase)
+                       && !path.StartsWith("api/delivery", StringComparison.OrdinalIgnoreCase),
             "admin-v1" => path.StartsWith("api/admin", StringComparison.OrdinalIgnoreCase),
             "warehouse-v1" => path.StartsWith("api/warehouse", StringComparison.OrdinalIgnoreCase),
+            "delivery-v1" => path.StartsWith("api/delivery", StringComparison.OrdinalIgnoreCase),
             _ => true
         };
     });
@@ -181,11 +196,11 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "Furniturio RESTful API (Toàn hệ thống)",
         Version = "v1",
-        Description = "Toàn bộ RESTful API cho hệ thống Furniturio: Khách hàng (Storefront & ML), Quản trị (Admin), và Quản lý kho (Warehouse)."
+        Description = "Toàn bộ RESTful API cho hệ thống Furniturio: Khách hàng, Quản trị (Admin), Kho (Warehouse) và Giao hàng (Delivery)."
     });
     options.SwaggerDoc("store-v1", new OpenApiInfo
     {
-        Title = "Furniturio Storefront & ML API",
+        Title = "Furniturio Customer & ML API",
         Version = "v1",
         Description = "RESTful API dành cho Khách hàng, Giỏ hàng, Đơn hàng, Đánh giá, Mã giảm giá và Gợi ý ML.NET."
     });
@@ -200,6 +215,12 @@ builder.Services.AddSwaggerGen(options =>
         Title = "Furniturio Warehouse API",
         Version = "v1",
         Description = "RESTful API quản lý kho: Tổng quan kho, Chuẩn bị & xuất đơn, Tồn kho, Nhập kho, Xuất kho, Hàng lỗi, Lịch sử tồn kho."
+    });
+    options.SwaggerDoc("delivery-v1", new OpenApiInfo
+    {
+        Title = "Furniturio Delivery API",
+        Version = "v1",
+        Description = "RESTful API dành cho Nhân viên giao hàng: Tổng quan ca giao, Đơn hàng, Lộ trình, Thu hộ COD, Thu nhập, Báo cáo sự cố."
     });
 
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -377,6 +398,7 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/swagger/store-v1/swagger.json", "Khách hàng & ML (store-v1)");
         options.SwaggerEndpoint("/swagger/admin-v1/swagger.json", "Quản trị (admin-v1)");
         options.SwaggerEndpoint("/swagger/warehouse-v1/swagger.json", "Kho hàng (warehouse-v1)");
+        options.SwaggerEndpoint("/swagger/delivery-v1/swagger.json", "Giao hàng (delivery-v1)");
         options.RoutePrefix = "swagger";
     });
 }

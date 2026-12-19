@@ -1,0 +1,241 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model IEnumerable<Website_BánNộiThất.Areas.Admin.Models.Entities.DanhGium>
+
+@{
+    ViewData["Title"] = "Quản lý đánh giá";
+    Layout = "~/Views/Admin/Shared/_Layout.cshtml";
+
+    int page = ViewBag.Page ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 0;
+    int? productId = ViewBag.ProductId as int?;
+    byte? rating = ViewBag.Rating as byte?;
+    bool? hienThi = ViewBag.HienThi as bool?;
+    var products = ViewBag.Products as List<SelectListItem> ?? new List<SelectListItem>();
+    double avgRating = ViewBag.AverageRating ?? 0.0;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Quản lý đánh giá</h2>
+            <p class="text-muted mb-0">Theo dõi và kiểm duyệt hiển thị đánh giá sản phẩm từ khách hàng.</p>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Tổng đánh giá</span>
+                <h3 class="text-success fw-bold mb-0">@ViewBag.TotalReviews</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Đang hiển thị</span>
+                <h3 class="text-primary fw-bold mb-0">@ViewBag.VisibleReviews</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Đang ẩn</span>
+                <h3 class="text-secondary fw-bold mb-0">@ViewBag.HiddenReviews</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Điểm trung bình</span>
+                <h3 class="text-warning fw-bold mb-0">
+                    @avgRating.ToString("0.0") <i class="bi bi-star-fill fs-5"></i>
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3 mb-3">
+        <form asp-action="Index" method="get" class="row g-2">
+            <div class="col-md-4">
+                <input type="text"
+                       name="search"
+                       value="@ViewBag.Search"
+                       class="form-control"
+                       placeholder="Tìm theo tên khách, email, sản phẩm hoặc nội dung..." />
+            </div>
+            <div class="col-md-3">
+                <select name="productId" class="form-select">
+                    <option value="">Tất cả sản phẩm</option>
+                    @foreach (var item in products)
+                    {
+                        <option value="@item.Value" selected="@item.Selected">@item.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="rating" class="form-select">
+                    <option value="">Tất cả số sao</option>
+                    @for (byte s = 5; s >= 1; s--)
+                    {
+                        <option value="@s" selected="@(rating == s)">@s sao</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-1">
+                <select name="hienThi" class="form-select">
+                    <option value="">Trạng thái</option>
+                    <option value="true" selected="@(hienThi == true)">Hiển thị</option>
+                    <option value="false" selected="@(hienThi == false)">Đang ẩn</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-success flex-fill">Lọc</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã</th>
+                        <th>Khách hàng</th>
+                        <th>Sản phẩm</th>
+                        <th>Số sao</th>
+                        <th>Nội dung đánh giá</th>
+                        <th>Thời gian</th>
+                        <th>Trạng thái</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            var customer = item.MaKhachHangNavigation?.MaNguoiDungNavigation;
+                            <tr>
+                                <td>#@item.MaDanhGia</td>
+                                <td>
+                                    <div class="fw-semibold">@(customer?.HoTen ?? "Khách hàng")</div>
+                                    <div class="small text-muted">@(customer?.Email ?? "")</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@item.MaSanPhamNavigation?.TenSanPham</div>
+                                    <div class="small text-muted">@item.MaSanPhamNavigation?.MaSku</div>
+                                </td>
+                                <td class="text-nowrap">
+                                    <span class="text-warning">
+                                        @for (int i = 1; i <= 5; i++)
+                                        {
+                                            <i class="bi @(i <= item.SoSao ? "bi-star-fill" : "bi-star")"></i>
+                                        }
+                                    </span>
+                                    <span class="small text-muted ms-1">(@item.SoSao)</span>
+                                </td>
+                                <td style="max-width: 280px;">
+                                    @if (!string.IsNullOrWhiteSpace(item.BinhLuan))
+                                    {
+                                        <span class="d-inline-block text-truncate w-100" title="@item.BinhLuan">
+                                            @item.BinhLuan
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fst-italic">Không có bình luận</span>
+                                    }
+                                </td>
+                                <td class="text-nowrap small">@item.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (item.HienThi)
+                                    {
+                                        <span class="badge bg-success">Hiển thị</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Đang ẩn</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a asp-action="Details" asp-route-id="@item.MaDanhGia"
+                                           class="btn btn-sm btn-outline-secondary">Xem</a>
+                                        <form asp-action="ToggleVisibility" asp-route-id="@item.MaDanhGia" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                                            <button type="submit"
+                                                    class="btn btn-sm @(item.HienThi ? "btn-outline-warning" : "btn-outline-success")"
+                                                    onclick="return confirm('@(item.HienThi ? $"Ẩn đánh giá #{item.MaDanhGia}?" : $"Hiển thị lại đánh giá #{item.MaDanhGia}?")');">
+                                                @(item.HienThi ? "Ẩn" : "Hiển thị")
+                                            </button>
+                                        </form>
+                                        <a asp-action="Delete" asp-route-id="@item.MaDanhGia"
+                                           class="btn btn-sm btn-outline-danger">Xóa</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Không tìm thấy đánh giá nào.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">
+                Tổng @ViewBag.TotalItems đánh giá
+            </small>
+
+            @if (totalPages > 1)
+            {
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(page <= 1 ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page - 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-productId="@ViewBag.ProductId"
+                               asp-route-rating="@ViewBag.Rating"
+                               asp-route-hienThi="@ViewBag.HienThi">Trước</a>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link">@(page) / @(totalPages)</span>
+                        </li>
+                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page + 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-productId="@ViewBag.ProductId"
+                               asp-route-rating="@ViewBag.Rating"
+                               asp-route-hienThi="@ViewBag.HienThi">Sau</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</div>

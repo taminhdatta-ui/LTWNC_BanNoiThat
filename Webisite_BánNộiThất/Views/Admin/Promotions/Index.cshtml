@@ -1,0 +1,252 @@
+@model IEnumerable<Website_BánNộiThất.Areas.Admin.Models.Entities.KhuyenMai>
+
+@{
+    ViewData["Title"] = "Quản lý khuyến mãi";
+    Layout = "~/Views/Admin/Shared/_Layout.cshtml";
+
+    int page = ViewBag.Page ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 0;
+    string? discountType = ViewBag.DiscountType as string;
+    string? statusFilter = ViewBag.StatusFilter as string;
+    DateTime now = ViewBag.Now ?? DateTime.Now;
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Quản lý khuyến mãi</h2>
+            <p class="text-muted mb-0">Quản lý mã giảm giá, thời gian áp dụng và giới hạn lượt sử dụng.</p>
+        </div>
+        <a asp-action="Create" class="btn btn-success">
+            <i class="bi bi-plus-lg"></i> Thêm khuyến mãi
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Tổng khuyến mãi</span>
+                <h3 class="text-success fw-bold mb-0">@ViewBag.TotalPromotions</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Đang áp dụng</span>
+                <h3 class="text-primary fw-bold mb-0">@ViewBag.RunningPromotions</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Sắp diễn ra</span>
+                <h3 class="text-info fw-bold mb-0">@ViewBag.UpcomingPromotions</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 p-3">
+                <span class="text-muted">Ngừng / Hết hiệu lực</span>
+                <h3 class="text-secondary fw-bold mb-0">@ViewBag.InactiveOrExpiredPromotions</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3 mb-3">
+        <form asp-action="Index" method="get" class="row g-2">
+            <div class="col-md-5">
+                <input type="text"
+                       name="search"
+                       value="@ViewBag.Search"
+                       class="form-control"
+                       placeholder="Tìm theo mã khuyến mãi hoặc mô tả..." />
+            </div>
+            <div class="col-md-2">
+                <select name="discountType" class="form-select">
+                    <option value="">Tất cả loại giảm</option>
+                    <option value="PERCENT" selected="@(discountType == "PERCENT")">Phần trăm (%)</option>
+                    <option value="AMOUNT" selected="@(discountType == "AMOUNT")">Số tiền (đ)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="statusFilter" class="form-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="active" selected="@(statusFilter == "active")">Đang áp dụng</option>
+                    <option value="upcoming" selected="@(statusFilter == "upcoming")">Sắp diễn ra</option>
+                    <option value="expired" selected="@(statusFilter == "expired")">Hết hạn / Hết lượt</option>
+                    <option value="inactive" selected="@(statusFilter == "inactive")">Đã ngừng áp dụng</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-success flex-fill">Lọc</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Đặt lại</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã code</th>
+                        <th>Mức giảm</th>
+                        <th>Đơn tối thiểu</th>
+                        <th>Thời gian áp dụng</th>
+                        <th>Lượt dùng</th>
+                        <th>Trạng thái</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            bool isOutOfQuota = item.GioiHanSuDung.HasValue && item.DaSuDung >= item.GioiHanSuDung.Value;
+                            string badgeClass;
+                            string statusText;
+
+                            if (!item.HoatDong)
+                            {
+                                badgeClass = "bg-secondary";
+                                statusText = "Ngừng áp dụng";
+                            }
+                            else if (item.NgayBatDau > now)
+                            {
+                                badgeClass = "bg-info text-dark";
+                                statusText = "Sắp diễn ra";
+                            }
+                            else if (item.NgayKetThuc < now)
+                            {
+                                badgeClass = "bg-warning text-dark";
+                                statusText = "Đã hết hạn";
+                            }
+                            else if (isOutOfQuota)
+                            {
+                                badgeClass = "bg-warning text-dark";
+                                statusText = "Hết lượt dùng";
+                            }
+                            else
+                            {
+                                badgeClass = "bg-success";
+                                statusText = "Đang áp dụng";
+                            }
+
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-success">@item.MaCode</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.MoTa))
+                                    {
+                                        <div class="small text-muted text-truncate" style="max-width: 240px;" title="@item.MoTa">
+                                            @item.MoTa
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.LoaiGiam == "PERCENT")
+                                    {
+                                        <span class="fw-semibold">@item.GiaTriGiam.ToString("0.##")%</span>
+                                        @if (item.GiamToiDa.HasValue)
+                                        {
+                                            <div class="small text-muted">Tối đa @item.GiamToiDa.Value.ToString("N0") đ</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-semibold">@item.GiaTriGiam.ToString("N0") đ</span>
+                                    }
+                                </td>
+                                <td>@item.DonToiThieu.ToString("N0") đ</td>
+                                <td class="small">
+                                    <div>Từ: @item.NgayBatDau.ToString("dd/MM/yyyy HH:mm")</div>
+                                    <div class="text-muted">Đến: @item.NgayKetThuc.ToString("dd/MM/yyyy HH:mm")</div>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold">@item.DaSuDung</span>
+                                    <span class="text-muted">/ @(item.GioiHanSuDung?.ToString("N0") ?? "∞")</span>
+                                </td>
+                                <td>
+                                    <span class="badge @badgeClass">@statusText</span>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a asp-action="Details" asp-route-id="@item.MaKhuyenMai"
+                                           class="btn btn-sm btn-outline-secondary">Xem</a>
+                                        <a asp-action="Edit" asp-route-id="@item.MaKhuyenMai"
+                                           class="btn btn-sm btn-outline-primary">Sửa</a>
+                                        <form asp-action="ToggleStatus" asp-route-id="@item.MaKhuyenMai" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                                            <button type="submit"
+                                                    class="btn btn-sm @(item.HoatDong ? "btn-outline-warning" : "btn-outline-success")"
+                                                    onclick="return confirm('@(item.HoatDong ? $"Ngừng áp dụng mã {item.MaCode}?" : $"Kích hoạt lại mã {item.MaCode}?")');">
+                                                @(item.HoatDong ? "Ngừng" : "Kích hoạt")
+                                            </button>
+                                        </form>
+                                        <a asp-action="Delete" asp-route-id="@item.MaKhuyenMai"
+                                           class="btn btn-sm btn-outline-danger">Xóa</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                Không tìm thấy chương trình khuyến mãi nào.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted">
+                Tổng @ViewBag.TotalItems khuyến mãi
+            </small>
+
+            @if (totalPages > 1)
+            {
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(page <= 1 ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page - 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-discountType="@ViewBag.DiscountType"
+                               asp-route-statusFilter="@ViewBag.StatusFilter">Trước</a>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link">@(page) / @(totalPages)</span>
+                        </li>
+                        <li class="page-item @(page >= totalPages ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-page="@(page + 1)"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-discountType="@ViewBag.DiscountType"
+                               asp-route-statusFilter="@ViewBag.StatusFilter">Sau</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    </div>
+</div>
