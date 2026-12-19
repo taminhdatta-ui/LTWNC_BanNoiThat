@@ -36,14 +36,16 @@
         <div class="col-md-6">
             <div class="card border-0 shadow-sm p-3">
                 <small class="text-muted">Tổng số đơn hàng</small>
-                <h3 class="text-success fw-bold mb-0">@ViewBag.TotalOrders</h3>
+                <h3 class="text-success fw-bold mb-0" data-countup="@ViewBag.TotalOrders">0</h3>
             </div>
         </div>
         <div class="col-md-6">
             <div class="card border-0 shadow-sm p-3">
                 <small class="text-muted">Doanh thu đã thanh toán (không tính đơn hủy)</small>
-                <h3 class="text-success fw-bold mb-0">
-                    @(((decimal)ViewBag.TotalRevenue).ToString("N0")) đ
+                <h3 class="text-success fw-bold mb-0"
+                    data-countup="@((long)Math.Round((decimal)ViewBag.TotalRevenue))"
+                    data-suffix=" đ">
+                    0 đ
                 </h3>
             </div>
         </div>

@@ -200,7 +200,7 @@ public class ProductsApiController : ControllerBase
             return NotFound(ApiResponse<object>.Fail($"Không tìm thấy sản phẩm với mã {id}."));
 
         var hasBought = await _db.DonHangs.AnyAsync(o =>
-            o.MaKhachHang == userId.Value && o.TrangThaiDon == 5 &&
+            o.MaKhachHang == userId.Value && o.TrangThaiDon >= 1 && o.TrangThaiDon <= 5 &&
             o.ChiTiets.Any(c => c.MaSanPham == id));
         if (!hasBought)
             return StatusCode(StatusCodes.Status403Forbidden,

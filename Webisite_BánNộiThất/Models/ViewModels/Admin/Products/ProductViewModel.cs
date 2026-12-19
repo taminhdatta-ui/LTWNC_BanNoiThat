@@ -36,19 +36,19 @@ public class ProductViewModel
     [Display(Name = "Màu sắc")]
     public string? MauSac { get; set; }
 
-    [Range(typeof(decimal), "0.01", "999999.99", ErrorMessage = "Chiều dài phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "999999.99", ParseLimitsInInvariantCulture = true, ErrorMessage = "Chiều dài phải lớn hơn 0.")]
     [Display(Name = "Chiều dài (cm)")]
     public decimal? ChieuDaiCm { get; set; }
 
-    [Range(typeof(decimal), "0.01", "999999.99", ErrorMessage = "Chiều rộng phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "999999.99", ParseLimitsInInvariantCulture = true, ErrorMessage = "Chiều rộng phải lớn hơn 0.")]
     [Display(Name = "Chiều rộng (cm)")]
     public decimal? ChieuRongCm { get; set; }
 
-    [Range(typeof(decimal), "0.01", "999999.99", ErrorMessage = "Chiều cao phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "999999.99", ParseLimitsInInvariantCulture = true, ErrorMessage = "Chiều cao phải lớn hơn 0.")]
     [Display(Name = "Chiều cao (cm)")]
     public decimal? ChieuCaoCm { get; set; }
 
-    [Range(typeof(decimal), "0.01", "999999.99", ErrorMessage = "Cân nặng phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "999999.99", ParseLimitsInInvariantCulture = true, ErrorMessage = "Cân nặng phải lớn hơn 0.")]
     [Display(Name = "Cân nặng (kg)")]
     public decimal? CanNangKg { get; set; }
 
@@ -56,15 +56,15 @@ public class ProductViewModel
     [Display(Name = "Bảo hành (tháng)")]
     public int BaoHanhThang { get; set; } = 12;
 
-    [Range(typeof(decimal), "0", "9999999999999999", ErrorMessage = "Giá nhập phải lớn hơn hoặc bằng 0.")]
+    [Range(typeof(decimal), "0", "9999999999999999", ParseLimitsInInvariantCulture = true, ErrorMessage = "Giá nhập phải lớn hơn hoặc bằng 0.")]
     [Display(Name = "Giá nhập")]
     public decimal GiaNhap { get; set; }
 
-    [Range(typeof(decimal), "0.01", "9999999999999999", ErrorMessage = "Giá bán phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "9999999999999999", ParseLimitsInInvariantCulture = true, ErrorMessage = "Giá bán phải lớn hơn 0.")]
     [Display(Name = "Giá bán")]
     public decimal GiaBan { get; set; }
 
-    [Range(typeof(decimal), "0", "100", ErrorMessage = "Phần trăm giảm từ 0 đến 100%.")]
+    [Range(typeof(decimal), "0", "100", ParseLimitsInInvariantCulture = true, ErrorMessage = "Phần trăm giảm từ 0 đến 100%.")]
     [Display(Name = "Phần trăm giảm (%)")]
     public decimal PhanTramGiam { get; set; }
 

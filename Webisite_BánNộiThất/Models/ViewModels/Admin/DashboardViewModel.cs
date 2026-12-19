@@ -2,16 +2,29 @@ namespace Website_BánNộiThất.Areas.Admin.ViewModels;
 
 public class DashboardViewModel
 {
+    public string Period { get; set; } = "week";
+    public string PeriodLabel { get; set; } = "7 ngày gần nhất";
+
+    public string SelectedWeek { get; set; } = string.Empty;
+    public string SelectedMonth { get; set; } = string.Empty;
+    public int SelectedYear { get; set; } = DateTime.Today.Year;
+    public List<int> AvailableYears { get; set; } = new();
+
     public int TongSanPham { get; set; }
     public int TongDonHang { get; set; }
-    public int TongNguoiDung { get; set; }
+    public int DonChoXacNhan { get; set; }
+    public int TongKhachHang { get; set; }
     public int SoMatHangSapHet { get; set; }
 
-    public decimal TongGiaTriDonHang { get; set; }
+    public decimal DoanhThuHoanThanh { get; set; }
+
+    public int DonHoanThanh { get; set; }
+    public int DonDangGiao { get; set; }
+    public int DonChoXuLy { get; set; }
+    public int DonDaHuy { get; set; }
 
     public List<DonHangDashboardViewModel> DonHangGanDay { get; set; } = new();
-
-    public List<ThongKeDonHangViewModel> ThongKe7Ngay { get; set; } = new();
+    public List<DoanhThuBieuDoViewModel> BieuDoDoanhThu { get; set; } = new();
 }
 
 public class DonHangDashboardViewModel
@@ -24,8 +37,9 @@ public class DonHangDashboardViewModel
     public DateTime NgayTao { get; set; }
 }
 
-public class ThongKeDonHangViewModel
+public class DoanhThuBieuDoViewModel
 {
-    public DateTime Ngay { get; set; }
+    public string Nhan { get; set; } = string.Empty;
+    public decimal DoanhThu { get; set; }
     public int SoDonHang { get; set; }
 }

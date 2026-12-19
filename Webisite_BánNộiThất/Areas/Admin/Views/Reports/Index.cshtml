@@ -97,8 +97,73 @@
     </div>
 
     <!-- Bộ lọc thời gian & nhóm kỳ cho Báo cáo Doanh thu & Sản phẩm -->
+    @{
+        var today = DateTime.Today;
+        var startOfWeek = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var endOfWeek = startOfWeek.AddDays(6);
+        var startOfMonth = new DateTime(today.Year, today.Month, 1);
+        var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
+        var startOfYear = new DateTime(today.Year, 1, 1);
+        var endOfYear = new DateTime(today.Year, 12, 31);
+    }
     <div class="card shadow-sm border-0 p-3 mb-4">
-        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="small fw-semibold text-muted me-1">Lọc nhanh:</span>
+            <a asp-action="Index"
+               asp-route-fromDate="@startOfWeek.ToString("yyyy-MM-dd")"
+               asp-route-toDate="@endOfWeek.ToString("yyyy-MM-dd")"
+               asp-route-groupBy="day"
+               class="btn btn-sm @(Model.FromDate == startOfWeek && Model.ToDate == endOfWeek ? "btn-success" : "btn-outline-success")">
+                Tuần này
+            </a>
+            <a asp-action="Index"
+               asp-route-fromDate="@startOfMonth.ToString("yyyy-MM-dd")"
+               asp-route-toDate="@endOfMonth.ToString("yyyy-MM-dd")"
+               asp-route-groupBy="week"
+               class="btn btn-sm @(Model.FromDate == startOfMonth && Model.ToDate == endOfMonth ? "btn-success" : "btn-outline-success")">
+                Tháng này
+            </a>
+            <a asp-action="Index"
+               asp-route-fromDate="@startOfYear.ToString("yyyy-MM-dd")"
+               asp-route-toDate="@endOfYear.ToString("yyyy-MM-dd")"
+               asp-route-groupBy="month"
+               class="btn btn-sm @(Model.FromDate == startOfYear && Model.ToDate == endOfYear ? "btn-success" : "btn-outline-success")">
+                Năm nay
+            </a>
+            <a asp-action="Index"
+               class="btn btn-sm @(!Model.FromDate.HasValue && !Model.ToDate.HasValue ? "btn-secondary" : "btn-outline-secondary")">
+                Tất cả
+            </a>
+        </div>
+
+        <div class="row g-2 align-items-end mb-3 pb-3 border-bottom">
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Chọn tuần cụ thể</label>
+                <input type="week"
+                       id="reportPickWeek"
+                       value="@($"{System.Globalization.ISOWeek.GetYear(Model.FromDate ?? today)}-W{System.Globalization.ISOWeek.GetWeekOfYear(Model.FromDate ?? today):00}")"
+                       class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Chọn tháng cụ thể</label>
+                <input type="month"
+                       id="reportPickMonth"
+                       value="@((Model.FromDate ?? today).ToString("yyyy-MM"))"
+                       class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Chọn năm cụ thể</label>
+                <select id="reportPickYear" class="form-select form-select-sm">
+                    <option value="">-- Chọn năm --</option>
+                    @for (int y = today.Year + 1; y >= today.Year - 5; y--)
+                    {
+                        <option value="@y" selected="@(Model.FromDate == new DateTime(y, 1, 1) && Model.ToDate == new DateTime(y, 12, 31))">Năm @y</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <form asp-action="Index" method="get" id="reportFilterForm" class="row g-2 align-items-end">
             <div class="col-md-3">
                 <label class="form-label small text-muted mb-1">Từ ngày</label>
                 <input type="date"
@@ -117,6 +182,7 @@
                 <label class="form-label small text-muted mb-1">Thống kê doanh thu theo</label>
                 <select name="groupBy" class="form-select">
                     <option value="day" selected="@(Model.GroupBy == "day")">Theo ngày</option>
+                    <option value="week" selected="@(Model.GroupBy == "week")">Theo tuần</option>
                     <option value="month" selected="@(Model.GroupBy == "month")">Theo tháng</option>
                     <option value="year" selected="@(Model.GroupBy == "year")">Theo năm</option>
                 </select>
@@ -132,7 +198,7 @@
     <div class="card shadow-sm border-0 p-4 mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-                <h5 class="fw-bold mb-1">Báo cáo doanh thu (@(Model.GroupBy == "year" ? "Theo năm" : Model.GroupBy == "month" ? "Theo tháng" : "Theo ngày"))</h5>
+                <h5 class="fw-bold mb-1">Báo cáo doanh thu (@(Model.GroupBy == "year" ? "Theo năm" : Model.GroupBy == "month" ? "Theo tháng" : Model.GroupBy == "week" ? "Theo tuần" : "Theo ngày"))</h5>
                 <p class="text-muted small mb-0">
                     @if (Model.FromDate.HasValue || Model.ToDate.HasValue)
                     {
@@ -372,3 +438,70 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById('reportFilterForm');
+            if (!form) return;
+
+            const fromInput = form.querySelector('input[name="fromDate"]');
+            const toInput = form.querySelector('input[name="toDate"]');
+            const groupSelect = form.querySelector('select[name="groupBy"]');
+
+            const fmtDate = (d) => {
+                const y = d.getUTCFullYear();
+                const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+                const day = String(d.getUTCDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            };
+
+            document.getElementById('reportPickWeek')?.addEventListener('change', (e) => {
+                const val = e.target.value;
+                const match = /^(\d{4})-W(\d{2})$/.exec(val);
+                if (!match) return;
+                const year = parseInt(match[1], 10);
+                const week = parseInt(match[2], 10);
+
+                // ISO week 1 always contains Jan 4
+                const jan4 = new Date(Date.UTC(year, 0, 4));
+                const jan4Day = jan4.getUTCDay() || 7;
+                const monday = new Date(jan4);
+                monday.setUTCDate(jan4.getUTCDate() - jan4Day + 1 + (week - 1) * 7);
+                const sunday = new Date(monday);
+                sunday.setUTCDate(monday.getUTCDate() + 6);
+
+                fromInput.value = fmtDate(monday);
+                toInput.value = fmtDate(sunday);
+                groupSelect.value = 'day';
+                form.submit();
+            });
+
+            document.getElementById('reportPickMonth')?.addEventListener('change', (e) => {
+                const val = e.target.value;
+                const match = /^(\d{4})-(\d{2})$/.exec(val);
+                if (!match) return;
+                const year = parseInt(match[1], 10);
+                const month = parseInt(match[2], 10);
+
+                const firstDay = new Date(Date.UTC(year, month - 1, 1));
+                const lastDay = new Date(Date.UTC(year, month, 0));
+
+                fromInput.value = fmtDate(firstDay);
+                toInput.value = fmtDate(lastDay);
+                groupSelect.value = 'week';
+                form.submit();
+            });
+
+            document.getElementById('reportPickYear')?.addEventListener('change', (e) => {
+                const year = parseInt(e.target.value, 10);
+                if (!year) return;
+
+                fromInput.value = `${year}-01-01`;
+                toInput.value = `${year}-12-31`;
+                groupSelect.value = 'month';
+                form.submit();
+            });
+        })();
+    </script>
+}

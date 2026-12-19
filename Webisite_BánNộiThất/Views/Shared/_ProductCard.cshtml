@@ -1,4 +1,8 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebEnv
 @model ProductCardVm
+@{
+    var has3D = Website_BánNộiThất.Services.Product3DModelHelper.HasModel3D(Model.MaSanPham, Model.MaSKU, WebEnv.WebRootPath);
+}
 <div class="fn-product-card">
     <a asp-controller="Products" asp-action="Detail" asp-route-id="@Model.MaSanPham" class="fn-product-thumb">
         <img src="@Model.AnhChinh" alt="@Model.TenSanPham" loading="lazy" decoding="async"
@@ -6,6 +10,12 @@
         @if (Model.PhanTramGiam > 0)
         {
             <span class="fn-sale-tag">-@Model.PhanTramGiam.ToString("0")%</span>
+        }
+        @if (has3D)
+        {
+            <span class="badge bg-dark bg-opacity-75 position-absolute bottom-0 start-0 m-2 px-2 py-1" style="font-size: 0.72rem; letter-spacing: 0.3px;">
+                <i class="bi bi-box me-1"></i>3D 360°
+            </span>
         }
     </a>
     <div class="p-3 d-flex flex-column flex-grow-1">

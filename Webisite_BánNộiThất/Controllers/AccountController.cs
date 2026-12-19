@@ -391,6 +391,7 @@ public class AccountController : Controller
     {
         "QuanTri" => RedirectToAction("Index", "Dashboard", new { area = "Admin" }),
         "NhanVienKho" => RedirectToAction("Index", "Warehouse"),
+        "NhanVienGiaoHang" => RedirectToAction("Dashboard", "DeliveryPortal"),
         _ => RedirectToAction("Index", "Home")
     };
 }

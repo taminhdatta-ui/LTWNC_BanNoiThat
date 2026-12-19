@@ -84,8 +84,9 @@
                                       poster="@mainImg"
                                       alt="Mô hình 3D @p.TenSanPham"
                                       camera-controls
+                                      auto-rotate
                                       touch-action="pan-y"
-                                      auto-rotate-delay="1000"
+                                      auto-rotate-delay="500"
                                       rotation-per-second="24deg"
                                       shadow-intensity="0.85"
                                       shadow-softness="0.8"
@@ -146,12 +147,56 @@
             </div>
 
             <div class="mb-4">
-                <div class="text-muted mb-2">Màu sắc: <strong class="text-dark">@(p.MauSac ?? "Tiêu chuẩn")</strong></div>
-                <div class="d-flex gap-2">
-                    <span class="rounded-circle border border-2 border-dark p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#374151;"></span></span>
-                    <span class="rounded-circle p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#7ea3b0;"></span></span>
-                    <span class="rounded-circle p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#e5d2b5;"></span></span>
-                    <span class="rounded-circle p-1 d-inline-flex"><span class="rounded-circle d-block" style="width:24px;height:24px;background:#26775f;"></span></span>
+                <div class="text-muted mb-2">
+                    Màu sắc: <strong class="text-dark" id="pd-selected-color-name">@(p.MauSac ?? "Tiêu chuẩn")</strong>
+                    @if (has3D)
+                    {
+                        <span class="small text-success ms-2">(Áp dụng trực tiếp lên mô hình 3D)</span>
+                    }
+                </div>
+                <div class="d-flex flex-wrap gap-2" id="pd-color-swatches" role="group" aria-label="Chọn màu sắc sản phẩm">
+                    <button type="button"
+                            class="btn p-1 rounded-circle border border-2 border-dark d-inline-flex align-items-center justify-content-center pd-color-btn active"
+                            data-color-name="@(p.MauSac ?? "Tiêu chuẩn")"
+                            data-color-hex=""
+                            title="Màu gốc (@(p.MauSac ?? "Tiêu chuẩn"))">
+                        <span class="rounded-circle d-block border" style="width:24px;height:24px;background:conic-gradient(#d1d5db,#9ca3af,#f3f4f6,#d1d5db);"></span>
+                    </button>
+                    <button type="button"
+                            class="btn p-1 rounded-circle border border-2 border-transparent d-inline-flex align-items-center justify-content-center pd-color-btn"
+                            data-color-name="Xám than"
+                            data-color-hex="#374151"
+                            title="Xám than">
+                        <span class="rounded-circle d-block" style="width:24px;height:24px;background:#374151;"></span>
+                    </button>
+                    <button type="button"
+                            class="btn p-1 rounded-circle border border-2 border-transparent d-inline-flex align-items-center justify-content-center pd-color-btn"
+                            data-color-name="Xanh Bắc Âu"
+                            data-color-hex="#7ea3b0"
+                            title="Xanh Bắc Âu">
+                        <span class="rounded-circle d-block" style="width:24px;height:24px;background:#7ea3b0;"></span>
+                    </button>
+                    <button type="button"
+                            class="btn p-1 rounded-circle border border-2 border-transparent d-inline-flex align-items-center justify-content-center pd-color-btn"
+                            data-color-name="Kem cát"
+                            data-color-hex="#e5d2b5"
+                            title="Kem cát">
+                        <span class="rounded-circle d-block" style="width:24px;height:24px;background:#e5d2b5;"></span>
+                    </button>
+                    <button type="button"
+                            class="btn p-1 rounded-circle border border-2 border-transparent d-inline-flex align-items-center justify-content-center pd-color-btn"
+                            data-color-name="Xanh ngọc"
+                            data-color-hex="#26775f"
+                            title="Xanh ngọc">
+                        <span class="rounded-circle d-block" style="width:24px;height:24px;background:#26775f;"></span>
+                    </button>
+                    <button type="button"
+                            class="btn p-1 rounded-circle border border-2 border-transparent d-inline-flex align-items-center justify-content-center pd-color-btn"
+                            data-color-name="Nâu gỗ óc chó"
+                            data-color-hex="#6f4e37"
+                            title="Nâu gỗ óc chó">
+                        <span class="rounded-circle d-block" style="width:24px;height:24px;background:#6f4e37;"></span>
+                    </button>
                 </div>
             </div>
 
@@ -257,14 +302,21 @@
                 <form asp-action="AddReview" method="post" class="row g-3">
                     <input type="hidden" name="maSanPham" value="@p.MaSanPham" />
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold small">Số sao</label>
-                        <select name="soSao" class="form-select">
-                            <option value="5">★★★★★ (5 sao)</option>
-                            <option value="4">★★★★☆ (4 sao)</option>
-                            <option value="3">★★★☆☆ (3 sao)</option>
-                            <option value="2">★★☆☆☆ (2 sao)</option>
-                            <option value="1">★☆☆☆☆ (1 sao)</option>
-                        </select>
+                        <label class="form-label fw-semibold small d-block">Chọn số sao</label>
+                        <input type="hidden" name="soSao" id="pd-review-stars-input" value="5" />
+                        <div class="d-flex align-items-center gap-1 pt-1" id="pd-review-star-picker" role="group" aria-label="Chọn số sao đánh giá">
+                            @for (int s = 1; s <= 5; s++)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm p-0 border-0 bg-transparent fs-4 pd-star-pick"
+                                        data-star="@s"
+                                        title="@s sao"
+                                        style="color:#d7b72c;line-height:1;">
+                                    <i class="bi bi-star-fill"></i>
+                                </button>
+                            }
+                            <span class="small text-muted ms-2 fw-semibold" id="pd-review-stars-label">5/5</span>
+                        </div>
                     </div>
                     <div class="col-md-7">
                         <label class="form-label fw-semibold small">Nhận xét của bạn</label>
@@ -282,7 +334,7 @@
                 <i class="bi bi-info-circle me-1"></i>
                 @(Model.HasReviewed
                     ? "Bạn đã gửi đánh giá cho sản phẩm này."
-                    : "Bạn có thể viết đánh giá sau khi đơn hàng chứa sản phẩm này được hoàn tất.")
+                    : "Bạn có thể viết đánh giá sau khi đơn hàng chứa sản phẩm này được admin xác nhận.")
             </div>
         }
         else if (User.Identity?.IsAuthenticated != true)
@@ -290,6 +342,22 @@
             <div class="small text-muted mb-3">
                 <i class="bi bi-info-circle me-1"></i>
                 <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="fw-semibold text-decoration-underline" style="color:#006436;">Đăng nhập</a> bằng tài khoản khách hàng đã mua hàng để gửi đánh giá.
+            </div>
+        }
+
+        @if (Model.Reviews.Count > 0)
+        {
+            <div class="d-flex flex-wrap gap-2 mb-3" id="pd-review-filters">
+                <button type="button" class="btn btn-sm btn-success pd-review-filter active" data-filter-star="0">
+                    Tất cả (@Model.Reviews.Count)
+                </button>
+                @for (int star = 5; star >= 1; star--)
+                {
+                    int cnt = Model.StarDistribution.GetValueOrDefault(star, 0);
+                    <button type="button" class="btn btn-sm btn-outline-secondary pd-review-filter" data-filter-star="@star">
+                        @star ★ (@cnt)
+                    </button>
+                }
             </div>
         }
 
@@ -302,10 +370,10 @@
         }
         else
         {
-            <div class="row g-3">
+            <div class="row g-3" id="pd-reviews-list">
                 @foreach (var rv in Model.Reviews)
                 {
-                    <div class="col-md-6">
+                    <div class="col-md-6 pd-review-item" data-review-star="@rv.SoSao">
                         <div class="fn-card h-100 d-flex flex-column">
                             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                 <div>
@@ -433,3 +501,138 @@
         </div>
     }
 </div>
+
+<script>
+    (() => {
+        // 1. Interactive Color Swatches (updates label + tints 3D model materials)
+        const swatches = document.querySelectorAll('.pd-color-btn');
+        const colorNameEl = document.getElementById('pd-selected-color-name');
+        const modelViewer = document.getElementById('pd-model-viewer');
+        const mainImg = document.getElementById('pd-main-img');
+        const originalColors = new Map();
+
+        function hexToRgba(hex) {
+            const clean = hex.replace('#', '');
+            const r = parseInt(clean.substring(0, 2), 16) / 255;
+            const g = parseInt(clean.substring(2, 4), 16) / 255;
+            const b = parseInt(clean.substring(4, 6), 16) / 255;
+            return [r, g, b, 1];
+        }
+
+        function captureOriginalMaterials() {
+            if (!modelViewer?.model?.materials) return;
+            modelViewer.model.materials.forEach((mat, idx) => {
+                if (!originalColors.has(idx) && mat.pbrMetallicRoughness) {
+                    const base = mat.pbrMetallicRoughness.baseColorFactor;
+                    originalColors.set(idx, base ? [...base] : [1, 1, 1, 1]);
+                }
+            });
+        }
+
+        function applyColorTo3D(hex) {
+            if (!modelViewer?.model?.materials) return;
+            captureOriginalMaterials();
+            modelViewer.model.materials.forEach((mat, idx) => {
+                if (!mat.pbrMetallicRoughness) return;
+                if (!hex) {
+                    const orig = originalColors.get(idx) || [1, 1, 1, 1];
+                    mat.pbrMetallicRoughness.setBaseColorFactor(orig);
+                } else {
+                    mat.pbrMetallicRoughness.setBaseColorFactor(hexToRgba(hex));
+                }
+            });
+        }
+
+        modelViewer?.addEventListener('load', () => {
+            captureOriginalMaterials();
+            const activeBtn = document.querySelector('.pd-color-btn.active');
+            const hex = activeBtn?.getAttribute('data-color-hex');
+            if (hex) applyColorTo3D(hex);
+        });
+
+        swatches.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                swatches.forEach((b) => {
+                    b.classList.remove('active', 'border-dark');
+                    b.classList.add('border-transparent');
+                });
+                btn.classList.add('active', 'border-dark');
+                btn.classList.remove('border-transparent');
+
+                const name = btn.getAttribute('data-color-name') || 'Tiêu chuẩn';
+                const hex = btn.getAttribute('data-color-hex') || '';
+
+                if (colorNameEl) colorNameEl.textContent = name;
+                applyColorTo3D(hex);
+
+                if (mainImg) {
+                    mainImg.style.boxShadow = hex ? `inset 0 0 0 4px ${hex}` : '';
+                }
+            });
+        });
+
+        // 2. Interactive Hover & Click Star Picker in Review Form
+        const starPicker = document.getElementById('pd-review-star-picker');
+        const starBtns = document.querySelectorAll('.pd-star-pick');
+        const starInput = document.getElementById('pd-review-stars-input');
+        const starLabel = document.getElementById('pd-review-stars-label');
+        const starTexts = { 1: '1/5 (Rất tệ)', 2: '2/5 (Tệ)', 3: '3/5 (Bình thường)', 4: '4/5 (Tốt)', 5: '5/5 (Tuyệt vời)' };
+
+        function renderStars(val) {
+            starBtns.forEach((b) => {
+                const s = parseInt(b.getAttribute('data-star'), 10);
+                const icon = b.querySelector('i');
+                if (icon) {
+                    icon.className = s <= val ? 'bi bi-star-fill' : 'bi bi-star';
+                }
+                b.style.transform = s === val ? 'scale(1.18)' : 'scale(1)';
+                b.style.transition = 'transform 0.12s ease';
+            });
+            if (starLabel) starLabel.textContent = starTexts[val] || `${val}/5`;
+        }
+
+        function setStarRating(val) {
+            if (starInput) starInput.value = String(val);
+            renderStars(val);
+        }
+
+        starBtns.forEach((btn) => {
+            btn.addEventListener('mouseenter', () => {
+                const val = parseInt(btn.getAttribute('data-star'), 10);
+                setStarRating(val);
+            });
+            btn.addEventListener('click', () => {
+                const val = parseInt(btn.getAttribute('data-star'), 10);
+                setStarRating(val);
+            });
+        });
+
+        starPicker?.addEventListener('mouseleave', () => {
+            const current = parseInt(starInput?.value || '5', 10);
+            renderStars(current);
+        });
+
+        renderStars(parseInt(starInput?.value || '5', 10));
+
+        // 3. Review Star Filters
+        const filterBtns = document.querySelectorAll('.pd-review-filter');
+        const reviewItems = document.querySelectorAll('.pd-review-item');
+
+        filterBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach((b) => {
+                    b.classList.remove('active', 'btn-success');
+                    b.classList.add('btn-outline-secondary');
+                });
+                btn.classList.add('active', 'btn-success');
+                btn.classList.remove('btn-outline-secondary');
+
+                const targetStar = parseInt(btn.getAttribute('data-filter-star'), 10);
+                reviewItems.forEach((item) => {
+                    const itemStar = parseInt(item.getAttribute('data-review-star'), 10);
+                    item.style.display = (targetStar === 0 || itemStar === targetStar) ? '' : 'none';
+                });
+            });
+        });
+    })();
+</script>

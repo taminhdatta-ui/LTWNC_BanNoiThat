@@ -1,0 +1,181 @@
+@model Website_BánNộiThất.Areas.Admin.ViewModels.Products.ProductImagesViewModel
+
+@{
+    string returnTo = string.IsNullOrWhiteSpace(Model.ReturnTo) ? "Edit" : Model.ReturnTo;
+    var currentFileName = !string.IsNullOrWhiteSpace(Model.Model3DUrl)
+        ? System.IO.Path.GetFileName(Model.Model3DUrl)
+        : string.Empty;
+}
+
+<div class="card shadow-sm border-0 p-4 mt-4" id="product-3d-section">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1">
+                <i class="bi bi-box me-1 text-success"></i>
+                Quản lý file ảnh 3D (.glb / .gltf)
+            </h5>
+            <p class="text-muted small mb-0">
+                Thư mục lưu trữ: <code>/3DPicture</code> — Chọn file 3D có sẵn hoặc tải lên mô hình 3D mới cho sản phẩm <strong>@Model.TenSanPham</strong>.
+            </p>
+        </div>
+        <span class="badge bg-light text-dark border">
+            Hỗ trợ: .glb, .gltf (tối đa 100 MB)
+        </span>
+    </div>
+
+    <div class="row g-4 align-items-stretch">
+        <div class="col-lg-6">
+            <form asp-action="SaveModel3D" method="post" enctype="multipart/form-data" class="border rounded-3 p-3 bg-light-subtle h-100 d-flex flex-column justify-content-between">
+                <div>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="maSanPham" value="@Model.MaSanPham" />
+                    <input type="hidden" name="returnTo" value="@returnTo" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="select3DFile">
+                            Chọn file 3D có sẵn trong thư mục <code>3DPicture</code>
+                        </label>
+                        <select name="selectedFile" id="select3DFile" class="form-select">
+                            <option value="">-- Chọn file mô hình 3D --</option>
+                            @foreach (var file in Model.Available3DFiles)
+                            {
+                                <option value="@file" selected="@string.Equals(file, currentFileName, StringComparison.OrdinalIgnoreCase)">
+                                    @file
+                                </option>
+                            }
+                        </select>
+                        <div class="form-text">
+                            Hiện có <strong>@Model.Available3DFiles.Count</strong> file trong <code>wwwroot/3DPicture</code>.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="upload3DFileInput">
+                            Hoặc tải lên file 3D mới (.glb / .gltf)
+                        </label>
+                        <input type="file"
+                               name="upload3DFile"
+                               id="upload3DFileInput"
+                               class="form-control"
+                               accept=".glb,.gltf" />
+                        <div class="form-text">
+                            File tải lên sẽ được lưu vào thư mục <code>wwwroot/3DPicture</code> và tự động gắn cho sản phẩm này.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 pt-2">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check2-circle me-1"></i> Lưu &amp; gắn file 3D
+                    </button>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Model3DUrl))
+                    {
+                        <button type="submit"
+                                form="removeModel3DForm"
+                                class="btn btn-outline-danger"
+                                onclick="return confirm('Bạn có chắc muốn gỡ file 3D khỏi sản phẩm này?');">
+                            <i class="bi bi-trash me-1"></i> Gỡ file 3D
+                        </button>
+                    }
+                </div>
+            </form>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Model3DUrl))
+            {
+                <form asp-action="RemoveModel3D" method="post" id="removeModel3DForm" class="d-none">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.MaSanPham" />
+                    <input type="hidden" name="returnTo" value="@returnTo" />
+                </form>
+            }
+        </div>
+
+        <div class="col-lg-6">
+            <div class="border rounded-3 p-3 bg-white h-100 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold small text-dark">
+                        Xem trước mô hình 3D chuyển động
+                    </span>
+                    <span class="badge @(string.IsNullOrWhiteSpace(Model.Model3DUrl) ? "bg-secondary" : "bg-success")" id="admin3DStatusBadge">
+                        @(string.IsNullOrWhiteSpace(Model.Model3DUrl) ? "Chưa gắn 3D" : currentFileName)
+                    </span>
+                </div>
+
+                <div class="position-relative rounded-3 overflow-hidden border flex-grow-1"
+                     style="min-height: 290px; background: radial-gradient(circle at center, #f8faf9 0%, #e7efec 100%);">
+                    <model-viewer id="adminModel3DViewer"
+                                  src="@(Model.Model3DUrl ?? "")"
+                                  alt="Xem trước mô hình 3D @Model.TenSanPham"
+                                  camera-controls
+                                  auto-rotate
+                                  auto-rotate-delay="300"
+                                  rotation-per-second="24deg"
+                                  shadow-intensity="0.85"
+                                  shadow-softness="0.8"
+                                  exposure="1.05"
+                                  style="width: 100%; height: 290px; @(string.IsNullOrWhiteSpace(Model.Model3DUrl) ? "display:none;" : "")">
+                    </model-viewer>
+
+                    <div id="adminModel3DEmpty"
+                         class="h-100 d-flex flex-column align-items-center justify-content-center text-muted p-4 text-center @(string.IsNullOrWhiteSpace(Model.Model3DUrl) ? "" : "d-none")"
+                         style="min-height: 290px;">
+                        <i class="bi bi-box fs-1 mb-2"></i>
+                        <div class="fw-semibold">Chưa có mô hình 3D</div>
+                        <div class="small">Chọn một file từ thư mục <code>3DPicture</code> hoặc tải file <code>.glb</code> lên để xem trước.</div>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">
+                    <i class="bi bi-arrow-repeat me-1 text-success"></i>Mô hình 3D tự động xoay 360°; kéo chuột để xoay hoặc cuộn để phóng to/thu nhỏ.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<script>
+    (() => {
+        const selectEl = document.getElementById('select3DFile');
+        const uploadEl = document.getElementById('upload3DFileInput');
+        const viewerEl = document.getElementById('adminModel3DViewer');
+        const emptyEl = document.getElementById('adminModel3DEmpty');
+        const badgeEl = document.getElementById('admin3DStatusBadge');
+
+        function showPreview(src, label) {
+            if (!viewerEl || !emptyEl) return;
+            if (src) {
+                viewerEl.setAttribute('src', src);
+                viewerEl.style.display = 'block';
+                emptyEl.classList.add('d-none');
+                if (badgeEl) {
+                    badgeEl.textContent = label || 'Xem trước 3D';
+                    badgeEl.className = 'badge bg-success';
+                }
+            } else {
+                viewerEl.removeAttribute('src');
+                viewerEl.style.display = 'none';
+                emptyEl.classList.remove('d-none');
+                if (badgeEl) {
+                    badgeEl.textContent = 'Chưa gắn 3D';
+                    badgeEl.className = 'badge bg-secondary';
+                }
+            }
+        }
+
+        selectEl?.addEventListener('change', (e) => {
+            const file = e.target.value;
+            if (file) {
+                showPreview('/3DPicture/' + encodeURIComponent(file), file);
+            }
+        });
+
+        uploadEl?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+                const objectUrl = URL.createObjectURL(file);
+                showPreview(objectUrl, file.name);
+            }
+        });
+    })();
+</script>

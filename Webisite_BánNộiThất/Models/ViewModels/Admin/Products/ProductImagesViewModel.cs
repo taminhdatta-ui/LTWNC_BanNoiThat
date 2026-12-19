@@ -24,6 +24,9 @@ public class ProductImagesViewModel
 
     public string ReturnTo { get; set; } = "Edit";
 
+    public string? Model3DUrl { get; set; }
+    public List<string> Available3DFiles { get; set; } = new();
+
     public List<ProductImageItemViewModel> Images { get; set; } = new();
 }
 

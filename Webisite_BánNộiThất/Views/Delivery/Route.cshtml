@@ -1,0 +1,83 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="dlv-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-0">Lộ trình giao hàng trong ca</h2>
+                <div class="small text-muted">Sắp xếp lại thứ tự điểm dừng rồi nhấn lưu</div>
+            </div>
+            <button class="btn dlv-btn-primary btn-sm" id="btnSaveRoute">Lưu thứ tự lộ trình</button>
+        </div>
+        <div id="routeList" class="d-flex flex-column gap-2"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        const { request, escapeHtml, formatVnd, statusBadge, toast } = DeliveryApp;
+        let stops = [];
+
+        function renderRoute() {
+            const box = document.getElementById("routeList");
+            if (!stops.length) {
+                box.innerHTML = `<div class="text-center text-muted py-4">Chưa có điểm giao đang chờ.</div>`;
+                return;
+            }
+            box.innerHTML = stops.map((o, idx) => `
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border rounded-3">
+                            <div class="d-flex align-items-start gap-3">
+                                <div class="rounded-circle bg-dark text-white fw-bold d-flex align-items-center justify-content-center" style="width:34px;height:34px;">${idx + 1}</div>
+                                <div>
+                                    <div class="fw-semibold">${escapeHtml(o.orderCode)} · ${escapeHtml(o.customerName)} ${statusBadge(o.status, o.statusLabel)}</div>
+                                    <div class="small text-muted">${escapeHtml(o.deliveryAddress)} (${escapeHtml(o.scheduledWindow)})</div>
+                                    <div class="small">COD: <strong>${formatVnd(o.codAmount)}</strong></div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-outline-secondary btn-sm" ${idx === 0 ? "disabled" : ""} onclick="moveStop(${idx}, -1)">↑</button>
+                                <button class="btn btn-outline-secondary btn-sm" ${idx === stops.length - 1 ? "disabled" : ""} onclick="moveStop(${idx}, 1)">↓</button>
+                                <a class="btn btn-outline-dark btn-sm" target="_blank" rel="noopener"
+                                   href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.deliveryAddress)}">Bản đồ</a>
+                                <a class="btn dlv-btn-accent btn-sm" href="/giao-hang/don-hang/${encodeURIComponent(o.orderCode)}">Mở đơn</a>
+                            </div>
+                        </div>`).join("");
+        }
+
+        window.moveStop = function (idx, delta) {
+            const target = idx + delta;
+            if (target < 0 || target >= stops.length) return;
+            [stops[idx], stops[target]] = [stops[target], stops[idx]];
+            renderRoute();
+        };
+
+        document.getElementById("btnSaveRoute").addEventListener("click", async () => {
+            try {
+                const { data } = await request("/route/reorder", {
+                    method: "PUT",
+                    body: JSON.stringify({ orderedCodes: stops.map(s => s.orderCode) })
+                });
+                stops = data;
+                renderRoute();
+                toast("Đã lưu thứ tự lộ trình.");
+            } catch (err) {
+                toast(err.message, true);
+            }
+        });
+
+        (async () => {
+            try {
+                const { data } = await request("/route");
+                stops = data;
+                renderRoute();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        })();
+    </script>
+}
+

@@ -2,6 +2,7 @@ using Website_BánNộiThất.Areas.Admin.Data;
 using Website_BánNộiThất.Areas.Admin.Helpers;
 using Website_BánNộiThất.Areas.Admin.Models.Entities;
 using Website_BánNộiThất.Areas.Admin.ViewModels.Products;
+using Website_BánNộiThất.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -182,6 +183,78 @@ public class ProductsController : Controller
 
         TempData["Success"] = "Thêm hình ảnh sản phẩm thành công.";
         return RedirectAfterImageAction(model.MaSanPham, returnTo);
+    }
+
+    // POST: /Products/SaveModel3D
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(104_857_600)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 104_857_600)]
+    public async Task<IActionResult> SaveModel3D(
+        int maSanPham,
+        string? selectedFile,
+        IFormFile? upload3DFile,
+        string? returnTo = null)
+    {
+        var product = await _context.SanPhams
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.MaSanPham == maSanPham);
+
+        if (product == null) return NotFound();
+
+        string normalizedReturn = NormalizeReturnTo(returnTo);
+        string webRootPath = GetWebRootPath();
+
+        if (upload3DFile != null && upload3DFile.Length > 0)
+        {
+            if (!Product3DModelHelper.IsAllowedExtension(upload3DFile.FileName))
+            {
+                TempData["Error"] = "Chỉ hỗ trợ file mô hình 3D định dạng .glb hoặc .gltf.";
+                return RedirectAfterModel3DAction(maSanPham, normalizedReturn);
+            }
+
+            if (upload3DFile.Length > 100 * 1024 * 1024)
+            {
+                TempData["Error"] = "File 3D vượt quá dung lượng tối đa 100 MB.";
+                return RedirectAfterModel3DAction(maSanPham, normalizedReturn);
+            }
+
+            var savedUrl = await Product3DModelHelper.SaveUploadedFileAsync(upload3DFile, webRootPath);
+            Product3DModelHelper.SetAssignedModel(maSanPham, savedUrl, webRootPath);
+            TempData["Success"] = "Đã tải lên và gắn mô hình 3D vào thư mục 3DPicture.";
+            return RedirectAfterModel3DAction(maSanPham, normalizedReturn);
+        }
+
+        if (!string.IsNullOrWhiteSpace(selectedFile))
+        {
+            var safeFileName = Path.GetFileName(selectedFile.Trim());
+            var fullPath = Path.Combine(Product3DModelHelper.GetFolderPath(webRootPath), safeFileName);
+            if (!Product3DModelHelper.IsAllowedExtension(safeFileName) || !System.IO.File.Exists(fullPath))
+            {
+                TempData["Error"] = "File 3D được chọn không tồn tại trong thư mục 3DPicture.";
+                return RedirectAfterModel3DAction(maSanPham, normalizedReturn);
+            }
+
+            Product3DModelHelper.SetAssignedModel(maSanPham, $"/{Product3DModelHelper.FolderName}/{safeFileName}", webRootPath);
+            TempData["Success"] = $"Đã gắn mô hình 3D ({safeFileName}) cho sản phẩm.";
+            return RedirectAfterModel3DAction(maSanPham, normalizedReturn);
+        }
+
+        TempData["Error"] = "Vui lòng chọn file 3D từ thư mục 3DPicture hoặc tải lên file .glb/.gltf mới.";
+        return RedirectAfterModel3DAction(maSanPham, normalizedReturn);
+    }
+
+    // POST: /Products/RemoveModel3D
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveModel3D(int id, string? returnTo = null)
+    {
+        var exists = await _context.SanPhams.AnyAsync(x => x.MaSanPham == id);
+        if (!exists) return NotFound();
+
+        Product3DModelHelper.RemoveAssignedModel(id, GetWebRootPath());
+        TempData["Success"] = "Đã gỡ mô hình 3D khỏi sản phẩm.";
+        return RedirectAfterModel3DAction(id, NormalizeReturnTo(returnTo));
     }
 
     // POST: /Products/SetMainImage
@@ -579,6 +652,25 @@ public class ProductsController : Controller
             .ToList();
 
         int nextOrder = images.Count > 0 ? images.Max(x => x.ThuTuHienThi) + 1 : 0;
+        string webRootPath = GetWebRootPath();
+        string? model3DUrl = Product3DModelHelper.GetAssignedModelUrl(product.MaSanPham, webRootPath);
+        if (string.IsNullOrEmpty(model3DUrl) && !string.IsNullOrWhiteSpace(product.MaSku))
+        {
+            var sku = product.MaSku.Trim();
+            foreach (var ext in new[] { ".glb", ".gltf" })
+            {
+                if (System.IO.File.Exists(Path.Combine(Product3DModelHelper.GetFolderPath(webRootPath), $"{sku}{ext}")))
+                {
+                    model3DUrl = $"/{Product3DModelHelper.FolderName}/{sku}{ext}";
+                    break;
+                }
+                if (System.IO.File.Exists(Path.Combine(webRootPath, "models", "products", $"{sku}{ext}")))
+                {
+                    model3DUrl = $"/models/products/{sku}{ext}";
+                    break;
+                }
+            }
+        }
 
         return new ProductImagesViewModel
         {
@@ -588,6 +680,8 @@ public class ProductsController : Controller
             ThuTuHienThi = nextOrder,
             LaAnhChinh = images.Count == 0,
             ReturnTo = NormalizeReturnTo(returnTo),
+            Model3DUrl = model3DUrl,
+            Available3DFiles = Product3DModelHelper.GetAvailableFiles(webRootPath),
             Images = images
         };
     }
@@ -653,6 +747,14 @@ public class ProductsController : Controller
             return RedirectToAction(nameof(Images), new { id = productId });
 
         return RedirectToAction(nameof(Edit), "Products", new { id = productId }, "product-images-section");
+    }
+
+    private IActionResult RedirectAfterModel3DAction(int productId, string? returnTo)
+    {
+        if (string.Equals(returnTo, "Images", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Images), "Products", new { id = productId }, "product-3d-section");
+
+        return RedirectToAction(nameof(Edit), "Products", new { id = productId }, "product-3d-section");
     }
 
     private static string NormalizeReturnTo(string? returnTo) =>

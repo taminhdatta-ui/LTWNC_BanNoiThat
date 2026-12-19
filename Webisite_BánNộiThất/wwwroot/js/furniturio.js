@@ -56,6 +56,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 const data = await res.json();
                 appendMsg(data.reply, 'bot');
+                if (data.redirectUrl) {
+                    await refreshCartBadge();
+                    setTimeout(() => {
+                        window.location.href = data.redirectUrl;
+                    }, 500);
+                }
             } catch {
                 appendMsg('Xin lỗi, kết nối tạm gián đoạn. Vui lòng thử lại.', 'bot');
             }

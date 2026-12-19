@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.WebEncoders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -40,6 +41,8 @@ builder.Services.Configure<WebEncoderOptions>(options =>
 builder.Services.AddDbContext<FurniturioDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddDbContext<QuanLyNoiThatContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<DeliveryDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 var jwtKey = builder.Configuration["Jwt:Key"];
@@ -141,6 +144,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<OrderWorkflowService>();
 builder.Services.AddScoped<KhoOrderWorkflowService>();
+builder.Services.AddScoped<IDeliveryPortalService, SqlDeliveryPortalService>();
 builder.Services.AddHttpClient<KhoApiClient>(client =>
 {
     var baseUrl = builder.Configuration["ApiSettings:BaseUrl"];
@@ -223,6 +227,146 @@ var app = builder.Build();
 
 await DbInitializerService.EnsureSeededAsync(app.Services);
 await app.Services.GetRequiredService<IRecommendationService>().EnsureTrainedAsync();
+using (var scope = app.Services.CreateScope())
+{
+    var deliveryDb = scope.ServiceProvider.GetRequiredService<DeliveryDbContext>();
+    var creator = deliveryDb.Database.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>();
+    try
+    {
+        await deliveryDb.DonHangs.AsNoTracking().Take(1).ToListAsync();
+    }
+    catch
+    {
+        await creator.CreateTablesAsync();
+    }
+
+    if (!await deliveryDb.DonHangs.AnyAsync())
+    {
+        var mainDb = scope.ServiceProvider.GetRequiredService<FurniturioDbContext>();
+        var shipperUser = await mainDb.NguoiDungs.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email == "shipper1@noithat.vn");
+        var shipperId = shipperUser != null ? shipperUser.MaNguoiDung.ToString() : "4";
+
+        var sampleOrders = new List<Website_BánNộiThất.Data.GiaoHangDonHangRecord>
+        {
+            new()
+            {
+                OrderCode = "DH26121900005",
+                ShipperId = shipperId,
+                CustomerName = "Trần Văn Khách",
+                CustomerPhone = "0900000002",
+                DeliveryAddress = "45 Lê Duẩn, Hải Châu, Đà Nẵng",
+                District = "Hải Châu",
+                RouteOrder = 1,
+                ScheduledWindow = "08:30 - 10:30",
+                Status = "Delivering",
+                CodAmount = 6800000m,
+                ShippingFee = 0m,
+                InstallationFee = 150000m,
+                RequiresInstallation = true,
+                AssignedDate = DateTime.Today,
+                ChiTiets =
+                [
+                    new() { Sku = "SF-001", ProductName = "Sofa góc chữ L Milano", Quantity = 1, RequiresAssembly = true }
+                ],
+                LichSus =
+                [
+                    new() { Timestamp = DateTime.Now.AddHours(-3), Status = "Assigned", Note = "Điều phối phân công đơn cho nhân viên giao hàng." },
+                    new() { Timestamp = DateTime.Now.AddHours(-2), Status = "PickedUp", Note = "Đã nhận hàng tại kho trung tâm." },
+                    new() { Timestamp = DateTime.Now.AddHours(-1), Status = "Delivering", Note = "Đang trên đường giao đến khách hàng." }
+                ]
+            },
+            new()
+            {
+                OrderCode = "DH26121900006",
+                ShipperId = shipperId,
+                CustomerName = "Nguyễn Minh Anh",
+                CustomerPhone = "0912345678",
+                DeliveryAddress = "128 Nguyễn Văn Linh, Thanh Khê, Đà Nẵng",
+                District = "Thanh Khê",
+                RouteOrder = 2,
+                ScheduledWindow = "10:30 - 12:00",
+                Status = "PickedUp",
+                CodAmount = 1890000m,
+                ShippingFee = 40000m,
+                InstallationFee = 0m,
+                RequiresInstallation = false,
+                AssignedDate = DateTime.Today,
+                ChiTiets =
+                [
+                    new() { Sku = "GH-001", ProductName = "Ghế thư giãn Nordic", Quantity = 1, RequiresAssembly = false }
+                ],
+                LichSus =
+                [
+                    new() { Timestamp = DateTime.Now.AddHours(-2), Status = "Assigned", Note = "Phân công đơn giao nhanh." },
+                    new() { Timestamp = DateTime.Now.AddMinutes(-45), Status = "PickedUp", Note = "Đã kiểm hàng và xuất kho." }
+                ]
+            },
+            new()
+            {
+                OrderCode = "DH26121900007",
+                ShipperId = shipperId,
+                CustomerName = "Lê Hoàng Nam",
+                CustomerPhone = "0935112233",
+                DeliveryAddress = "22 Võ Nguyên Giáp, Sơn Trà, Đà Nẵng",
+                District = "Sơn Trà",
+                RouteOrder = 3,
+                ScheduledWindow = "14:00 - 16:00",
+                Status = "Assigned",
+                CodAmount = 8500000m,
+                ShippingFee = 0m,
+                InstallationFee = 200000m,
+                RequiresInstallation = true,
+                AssignedDate = DateTime.Today,
+                ChiTiets =
+                [
+                    new() { Sku = "BA-001", ProductName = "Bàn ăn 6 ghế Oslo", Quantity = 1, RequiresAssembly = true }
+                ],
+                LichSus =
+                [
+                    new() { Timestamp = DateTime.Now.AddHours(-1), Status = "Assigned", Note = "Chờ nhân viên giao hàng lấy hàng tại kho." }
+                ]
+            },
+            new()
+            {
+                OrderCode = "DH-REV-20",
+                ShipperId = shipperId,
+                CustomerName = "Tạ Minh Đạt",
+                CustomerPhone = "0938002129",
+                DeliveryAddress = "88 Ngô Quyền, Ngũ Hành Sơn, Đà Nẵng",
+                District = "Ngũ Hành Sơn",
+                RouteOrder = 4,
+                ScheduledWindow = "08:00 - 10:00",
+                Status = "Delivered",
+                CodAmount = 5865000m,
+                ShippingFee = 0m,
+                InstallationFee = 120000m,
+                RequiresInstallation = true,
+                AssignedDate = DateTime.Today,
+                ChiTiets =
+                [
+                    new() { Sku = "KE-001", ProductName = "Kệ tivi gỗ Ona", Quantity = 1, RequiresAssembly = true }
+                ],
+                LichSus =
+                [
+                    new() { Timestamp = DateTime.Now.AddHours(-5), Status = "Assigned", Note = "Phân công đơn trong ca sáng." },
+                    new() { Timestamp = DateTime.Now.AddHours(-4), Status = "Delivered", Note = "Đã giao và lắp đặt hoàn tất cho khách." }
+                ],
+                KyNhan = new Website_BánNộiThất.Data.GiaoHangKyNhanRecord
+                {
+                    OrderCode = "DH-REV-20",
+                    ReceiverName = "Tạ Minh Đạt",
+                    AssemblyCompleted = true,
+                    DeliveryNote = "Khách kiểm tra hàng nguyên vẹn.",
+                    DeliveredAt = DateTime.Now.AddHours(-4)
+                }
+            }
+        };
+
+        deliveryDb.DonHangs.AddRange(sampleOrders);
+        await deliveryDb.SaveChangesAsync();
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {

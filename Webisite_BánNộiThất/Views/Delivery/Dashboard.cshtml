@@ -1,0 +1,77 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="dlv-kpi-grid" id="kpiGrid">
+        <div class="dlv-card"><div class="dlv-kpi-label">Đang tải...</div></div>
+    </div>
+
+    <div class="dlv-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0 fw-bold">Đơn hàng ưu tiên trong ca</h2>
+            <a href="/giao-hang/don-hang" class="small text-decoration-none">Xem tất cả →</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Thứ tự</th>
+                        <th>Mã đơn</th>
+                        <th>Khách hàng & Địa chỉ</th>
+                        <th>Khung giờ</th>
+                        <th>COD</th>
+                        <th>Trạng thái</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="priorityBody">
+                    <tr><td colspan="7" class="text-center text-muted py-4">Đang tải dữ liệu...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        (async function () {
+            const { request, formatVnd, escapeHtml, statusBadge, toast } = DeliveryApp;
+            try {
+                const { data } = await request("/dashboard");
+                document.getElementById("kpiGrid").innerHTML = `
+                            <div class="dlv-card"><div class="dlv-kpi-label">Tổng đơn phân công</div><div class="dlv-kpi-value">${data.totalAssigned}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Chờ lấy / Đang giao</div><div class="dlv-kpi-value">${data.pendingCount + data.deliveringCount}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Giao thành công</div><div class="dlv-kpi-value">${data.deliveredCount}</div></div>
+                            <div class="dlv-card dlv-kpi-accent"><div class="dlv-kpi-label">COD đã thu hôm nay</div><div class="dlv-kpi-value">${formatVnd(data.codCollectedToday)}</div></div>
+                            <div class="dlv-card dlv-kpi-accent"><div class="dlv-kpi-label">COD chưa nộp</div><div class="dlv-kpi-value">${formatVnd(data.codPendingRemit)}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Thu nhập tạm tính hôm nay</div><div class="dlv-kpi-value">${formatVnd(data.estimatedDailyIncome)}</div></div>
+                        `;
+
+                const rows = data.priorityOrders || [];
+                document.getElementById("priorityBody").innerHTML = rows.length
+                    ? rows.map(o => `
+                                <tr>
+                                    <td><span class="fw-bold">#${o.routeOrder}</span></td>
+                                    <td class="fw-semibold">${escapeHtml(o.orderCode)}</td>
+                                    <td>
+                                        <div class="fw-semibold">${escapeHtml(o.customerName)} · ${escapeHtml(o.customerPhone)}</div>
+                                        <div class="small text-muted">${escapeHtml(o.deliveryAddress)}</div>
+                                    </td>
+                                    <td>${escapeHtml(o.scheduledWindow)}</td>
+                                    <td class="fw-semibold">${o.codAmount > 0 ? formatVnd(o.codAmount) : "Đã thanh toán"}</td>
+                                    <td>${statusBadge(o.status, o.statusLabel)}</td>
+                                    <td class="text-end">
+                                        <a class="btn dlv-btn-primary btn-sm" href="/giao-hang/don-hang/${encodeURIComponent(o.orderCode)}">Xử lý</a>
+                                    </td>
+                                </tr>`).join("")
+                    : `<tr><td colspan="7" class="text-center text-muted py-4">Không còn đơn chờ giao.</td></tr>`;
+            } catch (err) {
+                toast(err.message, true);
+            }
+        })();
+    </script>
+}
+

@@ -102,7 +102,7 @@ public class ProductsController : Controller
         if (userId.HasValue && User.IsInRole("KhachHang"))
         {
             var hasBought = await _db.DonHangs
-                .AnyAsync(o => o.MaKhachHang == userId.Value && o.TrangThaiDon == 5 && o.ChiTiets.Any(c => c.MaSanPham == id));
+                .AnyAsync(o => o.MaKhachHang == userId.Value && o.TrangThaiDon >= 1 && o.TrangThaiDon <= 5 && o.ChiTiets.Any(c => c.MaSanPham == id));
             alreadyReviewed = await _db.DanhGias
                 .AnyAsync(r => r.MaSanPham == id && r.MaKhachHang == userId.Value);
             canReview = hasBought && !alreadyReviewed;
@@ -147,7 +147,7 @@ public class ProductsController : Controller
         if (!productExists) return NotFound();
 
         var hasBought = await _db.DonHangs.AnyAsync(o =>
-            o.MaKhachHang == userId.Value && o.TrangThaiDon == 5 &&
+            o.MaKhachHang == userId.Value && o.TrangThaiDon >= 1 && o.TrangThaiDon <= 5 &&
             o.ChiTiets.Any(c => c.MaSanPham == maSanPham));
         if (!hasBought)
             return Forbid();

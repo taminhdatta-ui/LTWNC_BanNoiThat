@@ -33,6 +33,7 @@ public class ReportsController : Controller
 
         string normalizedGroupBy = groupBy?.Trim().ToLowerInvariant() switch
         {
+            "week" => "week",
             "month" => "month",
             "year" => "year",
             _ => "day"
@@ -118,6 +119,24 @@ public class ReportsController : Controller
                 {
                     NhanThoiGian = $"Năm {g.Key}",
                     NhanNgan = g.Key.ToString(),
+                    SoDonHoanThanh = g.Count(),
+                    TamTinh = g.Sum(x => x.TamTinh),
+                    TongGiamGia = g.Sum(x => x.TienGiam),
+                    PhiVanChuyen = g.Sum(x => x.PhiVanChuyen),
+                    DoanhThu = g.Sum(x => x.TongTien)
+                })
+                .ToList(),
+            "week" => completedOrders
+                .GroupBy(x =>
+                {
+                    var d = x.NgayTao.Date;
+                    return d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+                })
+                .OrderBy(g => g.Key)
+                .Select(g => new RevenuePeriodItem
+                {
+                    NhanThoiGian = $"{g.Key:dd/MM/yyyy} – {g.Key.AddDays(6):dd/MM/yyyy}",
+                    NhanNgan = $"{g.Key:dd/MM}",
                     SoDonHoanThanh = g.Count(),
                     TamTinh = g.Sum(x => x.TamTinh),
                     TongGiamGia = g.Sum(x => x.TienGiam),

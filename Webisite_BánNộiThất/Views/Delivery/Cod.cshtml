@@ -1,0 +1,119 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="dlv-kpi-grid" id="codKpis"></div>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="dlv-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h6 fw-bold mb-0">Danh sách đơn thu hộ (COD)</h2>
+                    <button class="btn dlv-btn-accent btn-sm" id="btnRemitAll">Nộp tiền về công ty</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr><th></th><th>Mã đơn</th><th>Khách hàng</th><th>Số tiền</th><th>Tình trạng</th></tr>
+                        </thead>
+                        <tbody id="codOrdersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="dlv-card mb-3">
+                <h2 class="h6 fw-bold mb-3">Thông tin nộp tiền COD</h2>
+                <div class="mb-2">
+                    <label class="form-label small">Phương thức nộp</label>
+                    <select id="remitMethod" class="form-select">
+                        <option value="Tiền mặt tại kho">Tiền mặt tại kho</option>
+                        <option value="Chuyển khoản công ty">Chuyển khoản công ty</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Ghi chú cho kế toán</label>
+                    <textarea id="remitNote" class="form-control" rows="2" placeholder="Mã giao dịch chuyển khoản hoặc ghi chú ca..."></textarea>
+                </div>
+                <div class="small text-muted">Chọn các đơn cần nộp bên trái hoặc để trống để nộp toàn bộ đơn đã thu chưa nộp.</div>
+            </div>
+
+            <div class="dlv-card">
+                <h2 class="h6 fw-bold mb-3">Lịch sử phiếu nộp tiền</h2>
+                <div id="remittanceList" class="small text-muted">Chưa có phiếu nộp nào.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        const { request, formatVnd, formatDateTime, escapeHtml, statusBadge, toast } = DeliveryApp;
+
+        async function loadCod() {
+            try {
+                const { data } = await request("/cod");
+                document.getElementById("codKpis").innerHTML = `
+                            <div class="dlv-card dlv-kpi-accent"><div class="dlv-kpi-label">Tổng tiền mặt COD đã thu trong ngày</div><div class="dlv-kpi-value">${formatVnd(data.codCollectedToday)}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Đang giữ / Chưa nộp</div><div class="dlv-kpi-value text-danger">${formatVnd(data.codPendingRemit)}</div></div>
+                            <div class="dlv-card"><div class="dlv-kpi-label">Đã tạo phiếu nộp</div><div class="dlv-kpi-value text-success">${formatVnd(data.codRemittedTotal)}</div></div>
+                        `;
+
+                document.getElementById("codOrdersBody").innerHTML = data.codOrders.map(o => {
+                    const canRemit = o.status === "Delivered" && !o.isCodRemitted;
+                    return `
+                                <tr>
+                                    <td><input type="checkbox" class="form-check-input cod-check" value="${escapeHtml(o.orderCode)}" ${canRemit ? "" : "disabled"} /></td>
+                                    <td class="fw-semibold">${escapeHtml(o.orderCode)}</td>
+                                    <td class="small">${escapeHtml(o.customerName)}<br/>${statusBadge(o.status, o.statusLabel)}</td>
+                                    <td class="fw-semibold">${formatVnd(o.codAmount)}</td>
+                                    <td class="small">${o.isCodRemitted
+                            ? `<span class="text-success fw-semibold">Đã nộp</span><br/><span class="text-muted">${escapeHtml(o.codRemittanceId)}</span>`
+                            : (o.status === "Delivered" ? '<span class="text-danger fw-semibold">Chưa nộp</span>' : '<span class="text-muted">Chưa thu</span>')}</td>
+                                </tr>`;
+                }).join("");
+
+                const remits = data.remittances || [];
+                document.getElementById("remittanceList").innerHTML = remits.length
+                    ? remits.map(r => `
+                                <div class="p-2 border rounded-3 mb-2">
+                                    <div class="d-flex justify-content-between fw-semibold">
+                                        <span>${escapeHtml(r.remittanceId)}</span>
+                                        <span>${formatVnd(r.totalAmount)}</span>
+                                    </div>
+                                    <div class="text-muted">${escapeHtml(r.method)} · ${formatDateTime(r.submittedAt)}</div>
+                                    <div>Trạng thái: <span class="fw-semibold">${escapeHtml(r.status)}</span></div>
+                                </div>`).join("")
+                    : "Chưa có phiếu nộp nào.";
+            } catch (err) {
+                toast(err.message, true);
+            }
+        }
+
+        document.getElementById("btnRemitAll").addEventListener("click", async () => {
+            const selected = Array.from(document.querySelectorAll(".cod-check:checked")).map(el => el.value);
+            try {
+                await request("/cod/remit", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        orderCodes: selected,
+                        method: document.getElementById("remitMethod").value,
+                        note: document.getElementById("remitNote").value.trim()
+                    })
+                });
+                toast("Đã tạo phiếu nộp tiền COD về công ty.");
+                document.getElementById("remitNote").value = "";
+                await loadCod();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        });
+
+        loadCod();
+    </script>
+}
+

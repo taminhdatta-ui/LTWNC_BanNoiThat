@@ -1,124 +1,200 @@
+@using System.Text.Json
 @using Website_BánNộiThất.Areas.Admin.Helpers
 @model Website_BánNộiThất.Areas.Admin.ViewModels.DashboardViewModel
 
 @{
-    ViewData["Title"] = "Tổng quan quản trị";
-    var maxDonHang = Math.Max(
-        Model.ThongKe7Ngay.Any() ? Model.ThongKe7Ngay.Max(x => x.SoDonHang) : 0,
-        1
-    );
+    ViewData["Title"] = "Dashboard – Tổng quan";
+    var userName = User.Identity?.Name ?? "Quản trị viên";
+    var chartLabelsJson = JsonSerializer.Serialize(Model.BieuDoDoanhThu.Select(x => x.Nhan));
+    var chartValuesJson = JsonSerializer.Serialize(Model.BieuDoDoanhThu.Select(x => x.DoanhThu));
+    var statusCountsJson = JsonSerializer.Serialize(new[]
+    {
+        Model.DonHoanThanh,
+        Model.DonDangGiao,
+        Model.DonChoXuLy,
+        Model.DonDaHuy
+    });
 }
 
 <div class="dashboard">
-
     <div class="dashboard-header">
         <div>
-            <h1>Tổng quan</h1>
-            <p>Chào mừng đến với hệ thống quản trị nội thất.</p>
+            <h1>Dashboard – Tổng quan</h1>
+            <p>Chào @userName, cùng nhìn lại hoạt động kinh doanh của bạn hôm nay.</p>
         </div>
 
-        <div class="dashboard-date">
-            <i class="bi bi-calendar3"></i>
-            @DateTime.Now.ToString("dd/MM/yyyy")
-        </div>
-    </div>
+        <div class="dashboard-actions">
+            <div class="period-switcher" role="group" aria-label="Lọc theo kỳ">
+                <a asp-action="Index"
+                   asp-route-period="week"
+                   asp-route-week="@Model.SelectedWeek"
+                   class="period-btn @(Model.Period == "week" ? "active" : "")">Tuần</a>
+                <a asp-action="Index"
+                   asp-route-period="month"
+                   asp-route-month="@Model.SelectedMonth"
+                   class="period-btn @(Model.Period == "month" ? "active" : "")">Tháng</a>
+                <a asp-action="Index"
+                   asp-route-period="year"
+                   asp-route-year="@Model.SelectedYear"
+                   class="period-btn @(Model.Period == "year" ? "active" : "")">Năm</a>
+            </div>
 
-    <div class="dashboard-cards">
+            <form asp-action="Index" method="get" class="period-picker-form">
+                <input type="hidden" name="period" value="@Model.Period" />
+                @if (Model.Period == "year")
+                {
+                    <select name="year" class="period-picker-input" onchange="this.form.submit()" aria-label="Chọn năm">
+                        @foreach (var y in Model.AvailableYears)
+                        {
+                            <option value="@y" selected="@(y == Model.SelectedYear)">Năm @y</option>
+                        }
+                    </select>
+                }
+                else if (Model.Period == "month")
+                {
+                    <input type="month"
+                           name="month"
+                           value="@Model.SelectedMonth"
+                           class="period-picker-input"
+                           onchange="this.form.submit()"
+                           aria-label="Chọn tháng" />
+                }
+                else
+                {
+                    <input type="week"
+                           name="week"
+                           value="@Model.SelectedWeek"
+                           class="period-picker-input"
+                           onchange="this.form.submit()"
+                           aria-label="Chọn tuần" />
+                }
+            </form>
 
-        <div class="dashboard-card">
-            <div class="card-icon icon-products">
-                <i class="bi bi-box-seam"></i>
-            </div>
-            <div class="card-content">
-                <span>Tổng sản phẩm</span>
-                <h2>@Model.TongSanPham.ToString("N0")</h2>
-                <small>Sản phẩm trong hệ thống</small>
-            </div>
-        </div>
-
-        <div class="dashboard-card">
-            <div class="card-icon icon-orders">
-                <i class="bi bi-cart-check"></i>
-            </div>
-            <div class="card-content">
-                <span>Tổng đơn hàng</span>
-                <h2>@Model.TongDonHang.ToString("N0")</h2>
-                <small>Đơn hàng đã ghi nhận</small>
-            </div>
-        </div>
-
-        <div class="dashboard-card">
-            <div class="card-icon icon-users">
-                <i class="bi bi-people"></i>
-            </div>
-            <div class="card-content">
-                <span>Tổng người dùng</span>
-                <h2>@Model.TongNguoiDung.ToString("N0")</h2>
-                <small>Tài khoản trong hệ thống</small>
-            </div>
-        </div>
-
-        <div class="dashboard-card">
-            <div class="card-icon icon-warning">
-                <i class="bi bi-exclamation-triangle"></i>
-            </div>
-            <div class="card-content">
-                <span>Mặt hàng sắp hết</span>
-                <h2>@Model.SoMatHangSapHet.ToString("N0")</h2>
-                <small>Số dòng tồn kho dưới mức tối thiểu</small>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="dashboard-summary">
-        <div class="summary-heading">
-            <div>
-                <h3>Tổng giá trị đơn hàng</h3>
-                <p>Tổng TongTien của tất cả đơn hàng trong hệ thống</p>
-            </div>
-            <i class="bi bi-wallet2"></i>
-        </div>
-
-        <div class="summary-value">
-            @Model.TongGiaTriDonHang.ToString("N0") <span>₫</span>
+            <a asp-action="ExportReport"
+               asp-route-period="@Model.Period"
+               asp-route-week="@Model.SelectedWeek"
+               asp-route-month="@Model.SelectedMonth"
+               asp-route-year="@Model.SelectedYear"
+               class="btn-export-report">
+                <i class="bi bi-download"></i>
+                <span>Xuất báo cáo</span>
+            </a>
         </div>
     </div>
 
-    <div class="dashboard-section">
-
-        <div class="section-header">
-            <div>
-                <h3>Thống kê đơn hàng</h3>
-                <p>Số lượng đơn hàng trong 7 ngày gần nhất</p>
-            </div>
-        </div>
-
-        <div class="chart-container">
-            @foreach (var item in Model.ThongKe7Ngay)
-            {
-                var chieuCao = item.SoDonHang == 0
-                    ? 3
-                    : Math.Max(item.SoDonHang * 100.0 / maxDonHang, 8);
-
-                <div class="chart-column">
-                    <span class="chart-value">@item.SoDonHang</span>
-
-                    <div class="chart-bar-wrapper">
-                        <div class="chart-bar"
-                             style="height: @chieuCao.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%">
-                        </div>
-                    </div>
-
-                    <span class="chart-label">@item.Ngay.ToString("dd/MM")</span>
+    <div class="dashboard-kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <span class="kpi-label">Tổng đơn hàng</span>
+                    <div class="kpi-value" data-countup="@Model.TongDonHang">0</div>
                 </div>
-            }
+                <div class="kpi-icon">
+                    <i class="bi bi-bag"></i>
+                </div>
+            </div>
+            <div class="kpi-sub kpi-sub-accent">
+                <i class="bi bi-graph-up-arrow"></i>
+                <span><span data-countup="@Model.DonChoXacNhan">0</span> chờ xác nhận</span>
+            </div>
         </div>
 
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <span class="kpi-label">Doanh thu</span>
+                    <div class="kpi-value" data-countup="@((long)Math.Round(Model.DoanhThuHoanThanh))" data-suffix="đ">0đ</div>
+                </div>
+                <div class="kpi-icon">
+                    <i class="bi bi-wallet2"></i>
+                </div>
+            </div>
+            <div class="kpi-sub kpi-sub-accent">
+                <span>Đơn đã hoàn thành</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <span class="kpi-label">Khách hàng</span>
+                    <div class="kpi-value" data-countup="@Model.TongKhachHang">0</div>
+                </div>
+                <div class="kpi-icon">
+                    <i class="bi bi-people"></i>
+                </div>
+            </div>
+            <div class="kpi-sub">
+                <span>Thành viên đã đăng ký</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <div>
+                    <span class="kpi-label">Sản phẩm</span>
+                    <div class="kpi-value" data-countup="@Model.TongSanPham">0</div>
+                </div>
+                <div class="kpi-icon">
+                    <i class="bi bi-lamp"></i>
+                </div>
+            </div>
+            <div class="kpi-sub">
+                <span>Đang quản lý trên hệ thống</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-charts-grid">
+        <div class="dashboard-section chart-panel">
+            <div class="section-header">
+                <div>
+                    <h3>Tổng quan doanh thu</h3>
+                    <p>@Model.PeriodLabel</p>
+                </div>
+                <span class="revenue-pill">
+                    <span class="revenue-dot"></span> Doanh thu
+                </span>
+            </div>
+            <div class="line-chart-box">
+                <canvas id="revenueOverviewChart"></canvas>
+            </div>
+        </div>
+
+        <div class="dashboard-section status-panel">
+            <div class="section-header">
+                <div>
+                    <h3>Trạng thái đơn hàng</h3>
+                    <p>Phân bổ đơn hàng hiện tại</p>
+                </div>
+            </div>
+
+            <div class="donut-chart-box">
+                <canvas id="orderStatusDonutChart"></canvas>
+            </div>
+
+            <div class="status-legend-list">
+                <div class="status-legend-item">
+                    <span class="legend-label"><span class="legend-dot dot-completed"></span>Hoàn thành</span>
+                    <strong data-countup="@Model.DonHoanThanh" data-suffix=" đơn">0 đơn</strong>
+                </div>
+                <div class="status-legend-item">
+                    <span class="legend-label"><span class="legend-dot dot-shipping"></span>Đang giao</span>
+                    <strong data-countup="@Model.DonDangGiao" data-suffix=" đơn">0 đơn</strong>
+                </div>
+                <div class="status-legend-item">
+                    <span class="legend-label"><span class="legend-dot dot-pending"></span>Chờ xử lý</span>
+                    <strong data-countup="@Model.DonChoXuLy" data-suffix=" đơn">0 đơn</strong>
+                </div>
+                <div class="status-legend-item">
+                    <span class="legend-label"><span class="legend-dot dot-cancelled"></span>Đã hủy</span>
+                    <strong data-countup="@Model.DonDaHuy" data-suffix=" đơn">0 đơn</strong>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="dashboard-section">
-
         <div class="section-header">
             <div>
                 <h3>Đơn hàng gần đây</h3>
@@ -143,7 +219,6 @@
                         <th>Trạng thái</th>
                     </tr>
                 </thead>
-
                 <tbody>
                     @if (Model.DonHangGanDay.Any())
                     {
@@ -158,17 +233,9 @@
                                         @donHang.SoDonHang
                                     </a>
                                 </td>
-
                                 <td>@donHang.TenNguoiNhan</td>
-
-                                <td>
-                                    @donHang.NgayTao.ToString("dd/MM/yyyy HH:mm")
-                                </td>
-
-                                <td class="order-price">
-                                    @donHang.TongTien.ToString("N0") ₫
-                                </td>
-
+                                <td>@donHang.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="order-price">@donHang.TongTien.ToString("N0") ₫</td>
                                 <td>
                                     <span class="badge @OrderStatusHelper.GetOrderStatusBadgeClass(donHang.TrangThaiDon)">
                                         @OrderStatusHelper.GetOrderStatusText(donHang.TrangThaiDon)
@@ -180,15 +247,108 @@
                     else
                     {
                         <tr>
-                            <td colspan="5" class="empty-data">
-                                Chưa có đơn hàng.
-                            </td>
+                            <td colspan="5" class="empty-data">Chưa có đơn hàng.</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-
     </div>
-
 </div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        (() => {
+            const labels = @Html.Raw(chartLabelsJson);
+            const revenueData = @Html.Raw(chartValuesJson);
+            const statusData = @Html.Raw(statusCountsJson);
+
+            const revenueCtx = document.getElementById('revenueOverviewChart');
+            if (revenueCtx) {
+                const maxVal = Math.max(...revenueData, 0);
+                new Chart(revenueCtx, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Doanh thu',
+                            data: revenueData,
+                            borderColor: '#0a6c4f',
+                            backgroundColor: 'rgba(10, 108, 79, 0.08)',
+                            borderWidth: 2.5,
+                            pointRadius: 3.5,
+                            pointHoverRadius: 5,
+                            pointBackgroundColor: '#ffffff',
+                            pointBorderColor: '#0a6c4f',
+                            pointBorderWidth: 2,
+                            fill: true,
+                            tension: 0.25
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => ` ${Number(ctx.raw || 0).toLocaleString('vi-VN')} đ`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: '#eef2f0' },
+                                ticks: { color: '#6b7b75', font: { size: 11 } }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                suggestedMax: maxVal === 0 ? 1 : undefined,
+                                grid: { color: '#eef2f0' },
+                                ticks: {
+                                    color: '#6b7b75',
+                                    font: { size: 11 },
+                                    callback: (val) => Number(val).toLocaleString('vi-VN')
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const donutCtx = document.getElementById('orderStatusDonutChart');
+            if (donutCtx) {
+                const totalStatus = statusData.reduce((a, b) => a + b, 0);
+                new Chart(donutCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Hoàn thành', 'Đang giao', 'Chờ xử lý', 'Đã hủy'],
+                        datasets: [{
+                            data: totalStatus > 0 ? statusData : [1],
+                            backgroundColor: totalStatus > 0
+                                ? ['#0b6e4f', '#2d8a6e', '#f4b400', '#cbd5e1']
+                                : ['#e2e8f0'],
+                            borderColor: '#ffffff',
+                            borderWidth: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '68%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                enabled: totalStatus > 0,
+                                callbacks: {
+                                    label: (ctx) => ` ${ctx.label}: ${ctx.raw} đơn`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        })();
+    </script>
+}

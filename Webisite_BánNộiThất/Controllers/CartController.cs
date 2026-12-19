@@ -205,7 +205,17 @@ public class CartController : Controller
         }
 
         var user = await _db.NguoiDungs.FindAsync(userId.Value);
-        var addrs = await _db.DiaChis.Where(d => d.MaKhachHang == userId.Value).OrderByDescending(d => d.LaMacDinh).ToListAsync();
+        var allAddrs = await _db.DiaChis
+            .Where(d => d.MaKhachHang == userId.Value)
+            .OrderByDescending(d => d.LaMacDinh)
+            .ThenByDescending(d => d.NgayTao)
+            .ToListAsync();
+
+        var addrs = allAddrs
+            .GroupBy(d => $"{d.TenNguoiNhan.Trim()}|{d.SdtNguoiNhan.Trim()}|{d.TinhThanh.Trim()}|{d.QuanHuyen.Trim()}|{d.PhuongXa.Trim()}|{d.DiaChiCuThe.Trim()}".ToLowerInvariant())
+            .Select(g => g.First())
+            .Take(3)
+            .ToList();
         var defAddr = addrs.FirstOrDefault();
 
         var vm = new CheckoutVm
@@ -295,22 +305,45 @@ public class CartController : Controller
         }
         else
         {
-            var existingHasDefault = await _db.DiaChis.AnyAsync(d => d.MaKhachHang == userId.Value && d.LaMacDinh);
-            var newAddr = new DiaChi
+            var ten = model.TenNguoiNhan.Trim();
+            var sdt = model.SdtNguoiNhan.Trim();
+            var tinh = model.TinhThanh.Trim();
+            var quan = model.QuanHuyen.Trim();
+            var phuong = model.PhuongXa.Trim();
+            var cuThe = model.DiaChiCuThe.Trim();
+
+            var existingSame = await _db.DiaChis.FirstOrDefaultAsync(d =>
+                d.MaKhachHang == userId.Value &&
+                d.TenNguoiNhan == ten &&
+                d.SdtNguoiNhan == sdt &&
+                d.TinhThanh == tinh &&
+                d.QuanHuyen == quan &&
+                d.PhuongXa == phuong &&
+                d.DiaChiCuThe == cuThe);
+
+            if (existingSame != null)
             {
-                MaKhachHang = userId.Value,
-                TenNguoiNhan = model.TenNguoiNhan.Trim(),
-                SdtNguoiNhan = model.SdtNguoiNhan.Trim(),
-                TinhThanh = model.TinhThanh.Trim(),
-                QuanHuyen = model.QuanHuyen.Trim(),
-                PhuongXa = model.PhuongXa.Trim(),
-                DiaChiCuThe = model.DiaChiCuThe.Trim(),
-                LaMacDinh = !existingHasDefault,
-                NgayTao = DateTime.Now
-            };
-            _db.DiaChis.Add(newAddr);
-            await _db.SaveChangesAsync();
-            maDiaChi = newAddr.MaDiaChi;
+                maDiaChi = existingSame.MaDiaChi;
+            }
+            else
+            {
+                var existingHasDefault = await _db.DiaChis.AnyAsync(d => d.MaKhachHang == userId.Value && d.LaMacDinh);
+                var newAddr = new DiaChi
+                {
+                    MaKhachHang = userId.Value,
+                    TenNguoiNhan = ten,
+                    SdtNguoiNhan = sdt,
+                    TinhThanh = tinh,
+                    QuanHuyen = quan,
+                    PhuongXa = phuong,
+                    DiaChiCuThe = cuThe,
+                    LaMacDinh = !existingHasDefault,
+                    NgayTao = DateTime.Now
+                };
+                _db.DiaChis.Add(newAddr);
+                await _db.SaveChangesAsync();
+                maDiaChi = newAddr.MaDiaChi;
+            }
         }
 
         try

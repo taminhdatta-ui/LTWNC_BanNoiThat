@@ -1,0 +1,115 @@
+﻿@{
+    Layout = "_DeliveryLayout";
+}
+<div class="container dlv-shell">
+    @await Html.PartialAsync("_DeliveryNav")
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="dlv-card">
+                <h2 class="h6 fw-bold mb-3">Tạo báo cáo sự cố mới</h2>
+                <div class="mb-2">
+                    <label class="form-label small">Mã đơn hàng</label>
+                    <select id="incOrder" class="form-select"></select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Loại sự cố</label>
+                    <select id="incType" class="form-select">
+                        <option value="Khách vắng nhà / không nghe máy">Khách vắng nhà / không nghe máy</option>
+                        <option value="Khách hẹn đổi giờ giao">Khách hẹn đổi giờ giao</option>
+                        <option value="Sai địa chỉ / khó tiếp cận">Sai địa chỉ / khó tiếp cận</option>
+                        <option value="Hư hỏng / trầy xước sản phẩm">Hư hỏng / trầy xước sản phẩm</option>
+                        <option value="Khách từ chối nhận hàng">Khách từ chối nhận hàng</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Hành động tiếp theo</label>
+                    <select id="incAction" class="form-select">
+                        <option value="Rescheduled">Hẹn giao lại</option>
+                        <option value="Failed">Đánh dấu giao thất bại</option>
+                    </select>
+                </div>
+                <div class="mb-2" id="rescheduleWrap">
+                    <label class="form-label small">Ngày hẹn giao lại</label>
+                    <input type="date" id="incDate" class="form-control" value="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Mô tả chi tiết</label>
+                    <textarea id="incDesc" class="form-control" rows="3" placeholder="Ghi rõ tình trạng hiện trường, số lần liên hệ khách..."></textarea>
+                </div>
+                <button class="btn dlv-btn-primary w-100" id="btnSubmitIncident">Gửi báo cáo sự cố</button>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="dlv-card">
+                <h2 class="h6 fw-bold mb-3">Lịch sử sự cố đã báo cáo</h2>
+                <div id="incidentList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/delivery-api.js" asp-append-version="true"></script>
+    <script>
+        const { request, formatDateTime, escapeHtml, statusBadge, toast } = DeliveryApp;
+
+        async function loadData() {
+            const preset = new URLSearchParams(window.location.search).get("order");
+            const [{ data: orders }, { data: incidents }] = await Promise.all([
+                request("/orders"),
+                request("/incidents")
+            ]);
+
+            const selectable = orders.filter(o => o.status !== "Delivered");
+            document.getElementById("incOrder").innerHTML = selectable.length
+                ? selectable.map(o => `<option value="${escapeHtml(o.orderCode)}" ${preset === o.orderCode ? "selected" : ""}>${escapeHtml(o.orderCode)} - ${escapeHtml(o.customerName)}</option>`).join("")
+                : `<option value="">Không có đơn đang xử lý</option>`;
+
+            document.getElementById("incidentList").innerHTML = incidents.length
+                ? incidents.map(i => `
+                            <div class="p-3 border rounded-3 mb-2">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <strong>${escapeHtml(i.incidentId)} · ${escapeHtml(i.orderCode)}</strong>
+                                    ${statusBadge(i.nextAction, i.nextActionLabel)}
+                                </div>
+                                <div class="small fw-semibold">${escapeHtml(i.incidentType)}</div>
+                                <div class="small text-muted mb-1">${escapeHtml(i.description)}</div>
+                                <div class="small text-muted">Báo lúc: ${formatDateTime(i.reportedAt)} · Trạng thái: ${escapeHtml(i.resolutionStatus)}</div>
+                            </div>`).join("")
+                : `<div class="text-muted text-center py-4">Chưa có báo cáo sự cố nào.</div>`;
+        }
+
+        document.getElementById("incAction").addEventListener("change", (e) => {
+            document.getElementById("rescheduleWrap").style.display = e.target.value === "Rescheduled" ? "block" : "none";
+        });
+
+        document.getElementById("btnSubmitIncident").addEventListener("click", async () => {
+            const orderCode = document.getElementById("incOrder").value;
+            const description = document.getElementById("incDesc").value.trim();
+            if (!orderCode || !description) return toast("Vui lòng chọn đơn hàng và nhập mô tả sự cố.", true);
+
+            try {
+                await request("/incidents", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        orderCode,
+                        incidentType: document.getElementById("incType").value,
+                        description,
+                        nextAction: document.getElementById("incAction").value,
+                        rescheduledDate: document.getElementById("incDate").value || null
+                    })
+                });
+                document.getElementById("incDesc").value = "";
+                toast("Đã gửi báo cáo sự cố.");
+                await loadData();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        });
+
+        loadData().catch(err => toast(err.message, true));
+    </script>
+}
+

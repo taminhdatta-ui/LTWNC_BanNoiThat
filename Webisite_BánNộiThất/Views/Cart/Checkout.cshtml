@@ -48,7 +48,9 @@
                             <div class="d-flex flex-wrap gap-2">
                                 @foreach (var addr in Model.SavedAddresses)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill js-saved-addr"
+                                    var isSelectedAddr = Model.SelectedDiaChiId.HasValue && Model.SelectedDiaChiId.Value == addr.MaDiaChi;
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill js-saved-addr @(isSelectedAddr ? "btn-success text-white is-active" : "btn-outline-success")"
                                             data-id="@addr.MaDiaChi"
                                             data-name="@addr.TenNguoiNhan"
                                             data-phone="@addr.SdtNguoiNhan"
@@ -112,9 +114,9 @@
                         <h5 class="fw-bold mb-0">Phương thức giao hàng</h5>
                     </div>
                     <div class="d-flex flex-column gap-2">
-                        <label class="p-3 rounded-3 border d-flex justify-content-between align-items-center cursor-pointer" style="background:#edf7f1;border-color:#006436 !important;">
+                        <label class="p-3 rounded-3 border d-flex justify-content-between align-items-center cursor-pointer checkout-option-card">
                             <div class="d-flex align-items-center gap-3">
-                                <input type="radio" asp-for="ShippingMethod" value="STANDARD" checked onchange="recalcSummary()" />
+                                <input type="radio" asp-for="ShippingMethod" value="STANDARD" onchange="recalcSummary()" />
                                 <i class="bi bi-truck fs-4" style="color:#006436;"></i>
                                 <div>
                                     <div class="fw-bold">Giao hàng tiêu chuẩn</div>
@@ -123,7 +125,7 @@
                             </div>
                             <span class="fw-bold" style="color:#006436;">Miễn phí</span>
                         </label>
-                        <label class="p-3 rounded-3 border d-flex justify-content-between align-items-center cursor-pointer">
+                        <label class="p-3 rounded-3 border d-flex justify-content-between align-items-center cursor-pointer checkout-option-card">
                             <div class="d-flex align-items-center gap-3">
                                 <input type="radio" asp-for="ShippingMethod" value="EXPRESS" onchange="recalcSummary()" />
                                 <i class="bi bi-lightning-charge fs-4 text-dark"></i>
@@ -145,28 +147,28 @@
                     </div>
                     <div class="row g-2">
                         <div class="col-6 col-sm-3">
-                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer" style="background:#edf7f1;border-color:#006436 !important;">
-                                <input type="radio" asp-for="PaymentMethod" value="COD" checked />
+                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer checkout-option-card">
+                                <input type="radio" asp-for="PaymentMethod" value="COD" />
                                 <i class="bi bi-cash-coin fs-4" style="color:#006436;"></i>
                                 <span class="small fw-semibold">Thanh toán khi nhận hàng (COD)</span>
                             </label>
                         </div>
                         <div class="col-6 col-sm-3">
-                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer">
+                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer checkout-option-card">
                                 <input type="radio" asp-for="PaymentMethod" value="CARD" />
                                 <i class="bi bi-credit-card fs-4"></i>
                                 <span class="small fw-semibold">Thẻ ngân hàng (ATM/Visa)</span>
                             </label>
                         </div>
                         <div class="col-6 col-sm-3">
-                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer">
+                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer checkout-option-card">
                                 <input type="radio" asp-for="PaymentMethod" value="BANK_TRANSFER" />
                                 <i class="bi bi-bank fs-4 text-primary"></i>
                                 <span class="small fw-semibold">Chuyển khoản ngân hàng</span>
                             </label>
                         </div>
                         <div class="col-6 col-sm-3">
-                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer">
+                            <label class="p-3 rounded-3 border text-center h-100 d-flex flex-column align-items-center justify-content-center gap-1 cursor-pointer checkout-option-card">
                                 <input type="radio" asp-for="PaymentMethod" value="E_WALLET" />
                                 <i class="bi bi-wallet2 fs-4 text-danger"></i>
                                 <span class="small fw-semibold">Ví MoMo / ZaloPay</span>
@@ -233,12 +235,49 @@
 </div>
 
 @section Scripts {
+<style>
+    .checkout-option-card {
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .checkout-option-card.is-selected {
+        background-color: #edf7f1 !important;
+        border-color: #006436 !important;
+    }
+</style>
 <script>
-const baseSubtotal = @Model.TamTinh;
+function syncCheckoutOptionCards(groupName) {
+    const radios = document.querySelectorAll(`input[name="${groupName}"]`);
+    radios.forEach(radio => {
+        const card = radio.closest('.checkout-option-card');
+        if (card) {
+            card.classList.toggle('is-selected', radio.checked);
+        }
+    });
+}
+
+['ShippingMethod', 'PaymentMethod'].forEach(groupName => {
+    document.querySelectorAll(`input[name="${groupName}"]`).forEach(radio => {
+        radio.addEventListener('change', () => syncCheckoutOptionCards(groupName));
+    });
+    syncCheckoutOptionCards(groupName);
+});
+
+const baseSubtotal = @Model.TamTinh.ToString(System.Globalization.CultureInfo.InvariantCulture);
 let currentDiscount = 0;
+
+function setActiveSavedAddrButton(selectedId) {
+    document.querySelectorAll('.js-saved-addr').forEach(b => {
+        const isMatch = selectedId && String(b.dataset.id) === String(selectedId);
+        b.classList.toggle('btn-success', isMatch);
+        b.classList.toggle('text-white', isMatch);
+        b.classList.toggle('is-active', isMatch);
+        b.classList.toggle('btn-outline-success', !isMatch);
+    });
+}
 
 document.querySelectorAll('.js-saved-addr').forEach(btn => {
     btn.addEventListener('click', () => {
+        setActiveSavedAddrButton(btn.dataset.id);
         selectSavedAddress(
             btn.dataset.id,
             btn.dataset.name,
@@ -254,6 +293,7 @@ document.querySelectorAll('.js-saved-addr').forEach(btn => {
 ['TenNguoiNhan', 'SdtNguoiNhan', 'TinhThanh', 'QuanHuyen', 'PhuongXa', 'DiaChiCuThe'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', () => {
         document.getElementById('SelectedDiaChiId').value = '';
+        setActiveSavedAddrButton('');
     });
 });
 
@@ -300,5 +340,7 @@ async function applyPromo() {
     }
     recalcSummary();
 }
+
+recalcSummary();
 </script>
 }

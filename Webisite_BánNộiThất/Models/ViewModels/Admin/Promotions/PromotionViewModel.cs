@@ -21,15 +21,15 @@ public class PromotionViewModel
     public string LoaiGiam { get; set; } = "PERCENT";
 
     [Required(ErrorMessage = "Vui lòng nhập giá trị giảm.")]
-    [Range(typeof(decimal), "0.01", "9999999999999999", ErrorMessage = "Giá trị giảm phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "9999999999999999", ParseLimitsInInvariantCulture = true, ErrorMessage = "Giá trị giảm phải lớn hơn 0.")]
     [Display(Name = "Giá trị giảm")]
     public decimal GiaTriGiam { get; set; }
 
-    [Range(typeof(decimal), "0.01", "9999999999999999", ErrorMessage = "Giảm tối đa phải lớn hơn 0.")]
+    [Range(typeof(decimal), "0.01", "9999999999999999", ParseLimitsInInvariantCulture = true, ErrorMessage = "Giảm tối đa phải lớn hơn 0.")]
     [Display(Name = "Giảm tối đa (đ)")]
     public decimal? GiamToiDa { get; set; }
 
-    [Range(typeof(decimal), "0", "9999999999999999", ErrorMessage = "Đơn tối thiểu phải lớn hơn hoặc bằng 0.")]
+    [Range(typeof(decimal), "0", "9999999999999999", ParseLimitsInInvariantCulture = true, ErrorMessage = "Đơn tối thiểu phải lớn hơn hoặc bằng 0.")]
     [Display(Name = "Đơn tối thiểu (đ)")]
     public decimal DonToiThieu { get; set; }
 
